@@ -2,311 +2,1274 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>아이온2 강타 vs 전/후피증 분배 계산기</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아이온2 강타 vs 전후방 피증 분배 계산기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  body{font-family:'Noto Sans KR',sans-serif;background:#0f172a;color:#f8fafc}
-  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;height:18px;width:18px;border-radius:50%;background:#38bdf8;margin-top:-6px;cursor:pointer}
-  input[type=range]::-webkit-slider-runnable-track{height:6px;background:#334155;border-radius:3px}
-  input[type=range]::-moz-range-thumb{height:18px;width:18px;border-radius:50%;background:#38bdf8;border:0}
-  input[type=range]::-moz-range-track{height:6px;background:#334155;border-radius:3px}
-  .card{background:rgba(15,23,42,.9);border:1px solid #1e293b;border-radius:1rem;padding:1.1rem}
-  .num{background:#1e293b;border:1px solid #334155;border-radius:.4rem;padding:.25rem .5rem;font-weight:700;text-align:right}
-  .num:focus{outline:none;border-color:#38bdf8}
-  .seg button{padding:.4rem 0;font-size:.75rem;border-radius:.5rem;color:#94a3b8}
-  .seg button.on{background:rgba(14,165,233,.2);color:#38bdf8;border:1px solid rgba(14,165,233,.35);font-weight:700}
-  .warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:#fcd34d}
+:root{
+  /* Layout: input rail sticks on the left from 960px, results stream on the right; one column on phones */
+  --bg:#0c0f14; --surface:#141922; --raised:#1b212c; --line:#262d39; --line-2:#343c4b;
+  --ink:#eef1f5; --ink-2:#b7bfcb; --muted:#8b94a3;
+  --crit:#3987e5; --pos:#d95926; --dmg:#199e70;
+  --div-mid:#383835; --seq-lo:#18231f; --seq-hi:#4fd1a5;
+  --warn:#fab219; --bad:#d03b3b;
+  --font-body:"IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-num:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font-body);word-break:keep-all;overflow-wrap:break-word}
+.page{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+.masthead{display:grid;gap:8px;margin-bottom:20px;max-width:780px}
+.eyebrow{margin:0;font:600 12px/1 var(--font-num);letter-spacing:.08em;color:var(--muted)}
+h1{margin:0;font-size:clamp(26px,4.6vw,38px);line-height:1.15;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.lede{margin:0;color:var(--ink-2);max-width:65ch}
+code{font-family:var(--font-num);font-size:.92em;background:var(--raised);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--ink)}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.rail,.stream{display:grid;gap:16px;align-content:start;min-width:0}
+@media (min-width:960px){
+  .layout{grid-template-columns:360px minmax(0,1fr)}
+  .rail{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;scrollbar-width:thin}
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h3{margin:22px 0 8px;font-size:14px;font-weight:600;text-wrap:balance}
+.sub{margin:-4px 0 12px;color:var(--ink-2);font-size:13.5px}
+.fine{margin:6px 0 0;color:var(--muted);font-size:12.5px}
+.fine[hidden],.eq[hidden],[hidden]{display:none!important}
+
+/* inputs */
+.grp{border:0;margin:0;padding:0;min-width:0}
+.grp+.grp,.savegrp{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.grp legend{float:left;width:100%;padding:0 0 10px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.grp legend+*{clear:both}
+.big3{gap:18px;margin-top:14px}
+.bl{display:grid;gap:2px;font-size:16px;font-weight:600;line-height:1.3}
+.bl small{font-size:12.5px;font-weight:400;color:var(--muted)}
+.expr.xl{width:124px;font-size:24px;font-weight:600;padding:9px 12px;border-radius:10px}
+.sw-front{background:transparent;border:2px solid var(--pos)}
+.adv{margin-top:18px;border-top:1px solid var(--line)}
+.adv>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:14px 0 4px}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.advt{font-size:14px;font-weight:600}
+.advs{grid-column:1/-1;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.chev{width:9px;height:9px;margin-right:4px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:rotate(45deg) translate(-2px,-2px)}
+.adv[open] .chev{transform:rotate(-135deg) translate(-2px,-2px)}
+.adv[open]>summary{margin-bottom:14px}
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.field{display:grid;gap:6px;min-width:0}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.frow>label,.lbl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);min-width:0}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+.sw-crit{background:var(--crit)}.sw-pos{background:var(--pos)}.sw-dmg{background:var(--dmg)}
+.ctl{display:flex;align-items:center;gap:6px;flex:none}
+.u{color:var(--muted);font-size:12.5px;min-width:1.4em}
+.expr{width:108px;font:500 16px/1.2 var(--font-num);color:var(--ink);background:var(--raised);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;text-align:right;font-variant-numeric:tabular-nums}
+.expr.sm{width:84px;padding:7px 8px}
+.expr:focus{outline:2px solid var(--ink);outline-offset:1px;border-color:transparent}
+.expr.pending{border-color:var(--warn)}
+.expr.bad{border-color:var(--bad);background:rgba(208,59,59,.10)}
+.eq{justify-self:end;font:500 12px/1.3 var(--font-num);color:var(--ink-2);text-align:right}
+.rng{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0}
+.rng::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line-2)}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid var(--surface);margin-top:-8px;box-shadow:0 0 0 1px var(--line-2)}
+.rng::-moz-range-track{height:4px;border-radius:2px;background:var(--line-2)}
+.rng::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--ink);border:3px solid var(--surface)}
+.btn{font:500 13px/1 var(--font-body);color:var(--ink);background:var(--raised);border:1px solid var(--line-2);border-radius:8px;padding:9px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.btn.ghost{background:transparent}
+.btn.sm{padding:7px 10px;font-size:12.5px}
+.btn.warnarm{border-color:var(--bad);color:var(--ink);background:rgba(208,59,59,.15)}
+button:focus-visible,select:focus-visible,a:focus-visible,.rng:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.seg button{font:500 13px/1.2 var(--font-body);color:var(--ink-2);background:transparent;border:0;border-radius:7px;padding:8px 6px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:600}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 12.5px/1 var(--font-num);color:var(--ink-2);background:transparent;border:1px solid var(--line-2);border-radius:999px;padding:7px 10px;cursor:pointer}
+.chip:hover{border-color:var(--muted)}
+.pairctl{display:flex;align-items:center;gap:6px}
+.pairctl .expr{width:76px}
+.note{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--ink-2);background:rgba(250,178,25,.07);border:1px solid rgba(250,178,25,.25);border-radius:8px;padding:8px 10px;margin:0}
+.note::before{content:"!";flex:none;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--warn);color:#0b0b0b;font:700 11px/1 var(--font-num);margin-top:1px}
+.warns{display:grid;gap:6px;margin-top:12px}
+.warns:empty{display:none}
+
+/* recommendation */
+.bigsplit{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:2px 0 14px}
+.bigsplit .side{display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--ink-2)}
+.bigsplit b{font-size:46px;line-height:1;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.bigsplit .colon{font-size:30px;color:var(--muted)}
+.blocks{display:grid;gap:2px;height:26px;margin-bottom:16px}
+.blocks i{border-radius:4px;display:block}
+.blocks .c{background:var(--crit)}.blocks .p{background:var(--pos)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:0}
+.tile{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.tile dt{font-size:12.5px;color:var(--muted)}
+.tile dd{margin:4px 0 2px;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.tile small{display:block;font-size:12px;color:var(--ink-2);line-height:1.45}
+.pills{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px;border-radius:999px;background:var(--raised);border:1px solid var(--line);font-size:12.5px;color:var(--ink-2)}
+.pill b{color:var(--ink);font-weight:600;font-family:var(--font-num)}
+.manual{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-bottom:14px}
+.manual span{font-size:13px;color:var(--ink-2);white-space:nowrap}
+.manual b{color:var(--ink);font:600 18px/1 var(--font-num)}
+
+/* charts & tables */
+.legend{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--ink-2)}
+.legend li{display:flex;align-items:center;gap:6px}
+.key-line{width:16px;height:2px;border-radius:1px;background:var(--c)}
+.key-rect{width:12px;height:10px;border-radius:2px;background:var(--c);opacity:.4}
+.key-ring{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink)}
+.key-dot{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--surface)}
+.chartbox{position:relative;height:236px}
+.chartbox.sm{height:210px}
+.nochart{display:grid;place-items:center;height:100%;color:var(--muted);font-size:13px;text-align:center;border:1px dashed var(--line-2);border-radius:10px;padding:12px}
+.tblwrap{overflow:auto;max-height:340px;border:1px solid var(--line);border-radius:10px;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;z-index:1;background:var(--raised);color:var(--muted);font-weight:500;text-align:left;padding:8px 10px;white-space:nowrap;border-bottom:1px solid var(--line)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+td.wrap{white-space:normal;min-width:140px}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover td{background:var(--raised)}
+tr.is-best td{background:rgba(25,158,112,.11)}
+tr.is-sel td:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+.tag{display:inline-block;margin-left:6px;font:600 11px/1 var(--font-body);padding:3px 6px;border-radius:5px;border:1px solid var(--line-2);color:var(--ink-2);vertical-align:1px}
+.tag.dmg{border-color:var(--dmg);color:var(--ink)}
+.tag.ink{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sp{font-family:var(--font-num);font-weight:600}
+.sp .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+
+/* analysis */
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:0 0 14px;flex-wrap:wrap}
+.tabs button{font:500 14px/1 var(--font-body);color:var(--ink-2);background:none;border:0;border-bottom:2px solid transparent;padding:10px 2px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.axis{display:grid;gap:10px;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.axis-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.axis-row>label{font-size:13px;color:var(--ink-2);min-width:52px}
+.axis-row.rangerow>label{flex-basis:100%}
+.rangectl .expr.sm{width:66px}
+.axis .expr{background:var(--surface)}
+select{font:500 16px/1.2 var(--font-body);color:var(--ink);background-color:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:8px 32px 8px 10px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;max-width:100%}
+.rangectl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.rangectl .rg{display:grid;gap:2px}
+.hmwrap{overflow-x:auto;padding-bottom:4px}
+.hm{display:grid;grid-template-columns:36px repeat(var(--nx),minmax(10px,1fr));gap:2px;min-width:calc(36px + var(--nx) * 11px)}
+.hc{position:relative;aspect-ratio:1/1;border:0;border-radius:3px;padding:0;margin:0;font:600 10px/1 var(--font-num);cursor:pointer;min-width:0;display:grid;place-items:center}
+.hm.tiny .hc{font-size:0}
+.hc:hover{filter:brightness(1.18)}
+.hc.cur::after{content:"";position:absolute;inset:2px;border:2px solid #fff;border-radius:2px;pointer-events:none}
+.hc.sel{outline:2px solid var(--ink);outline-offset:1px;z-index:1}
+.hy{font:500 10.5px/1 var(--font-num);color:var(--muted);display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.hxl{font:500 10.5px/1 var(--font-num);color:var(--muted);text-align:center;padding-top:6px;white-space:nowrap}
+.hm-cap{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 6px}
+.hm-legend{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;align-items:center;gap:8px;font-size:12px;color:var(--ink-2);margin-top:10px}
+.hm-legend .bar{height:10px;border-radius:5px}
+.detail{margin-top:12px;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px;font-size:13.5px}
+.detail p{margin:0}
+.detail .big{font-size:16px;font-weight:600}
+
+/* saved */
+.saverow{display:flex;gap:8px}
+.saverow input{flex:1;min-width:0;font:400 16px/1.2 var(--font-body);color:var(--ink);background:var(--raised);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}
+.saverow input:focus{outline:2px solid var(--ink);outline-offset:1px}
+.saved{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.saved li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:8px 8px 8px 12px}
+.saved .nm{font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+.saved .meta{display:block;font:500 11.5px/1.35 var(--font-num);color:var(--muted);overflow-wrap:anywhere}
+.status{font-size:12.5px;color:var(--ink-2);min-height:1.2em;margin:6px 0 0}
+
+/* operator bar for formulas on phones */
+.opbar{position:absolute;z-index:50;display:flex;gap:4px;padding:4px;background:var(--raised);border:1px solid var(--line-2);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.opbar button{min-width:38px;height:36px;font:600 17px/1 var(--font-num);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;cursor:pointer;touch-action:manipulation}
+.opbar .done{font:600 13px/1 var(--font-body);padding:0 10px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+.foot{margin-top:24px;display:grid;gap:8px;color:var(--ink-2);font-size:13px;max-width:82ch}
+.foot h2{font-size:14px}
+.foot ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.foot a{color:var(--ink);text-underline-offset:3px}
+.card{scroll-margin-top:64px}
+.cmpname{min-width:190px}
+.cmpname .nm{display:block;font-weight:600;font-size:13.5px}
+.cmpname .meta{display:block;font:500 11.5px/1.4 var(--font-num);color:var(--muted);margin-top:2px}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mbar{position:sticky;top:0;z-index:30;margin:0 -16px 14px;padding:9px 16px;background:rgba(12,15,20,.94);border-bottom:1px solid var(--line);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.mbar button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.mbar b{color:var(--ink);font:600 16px/1 var(--font-num)}
+.mbar .mbm{margin-left:8px}
+.mbar .mbgo{margin-left:auto;color:var(--muted);font-size:12px}
+.mbar button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+@media (min-width:960px){.mbar{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (max-width:420px){.bigsplit b{font-size:40px}.expr{width:96px}.expr.xl{width:116px}.pairctl .expr{width:70px}}
 </style>
 </head>
-<body class="min-h-screen p-4 md:p-8">
-<div class="max-w-5xl mx-auto">
-
-<header class="mb-5 border-b border-slate-800 pb-4">
-  <span class="text-xs font-bold px-2 py-1 rounded-full bg-sky-500/20 text-sky-400 border border-sky-500/30">스탯보드 분배 시뮬레이터 v3</span>
-  <h1 class="text-2xl md:text-3xl font-bold mt-2 bg-gradient-to-r from-sky-400 to-indigo-400 bg-clip-text text-transparent">강타 vs 전/후피증 분배 계산기</h1>
-  <p class="text-slate-400 text-sm mt-1">노드를 어떻게 나눠야 최종 딜 기댓값이 가장 높은지 모든 조합을 계산합니다.</p>
-  <div class="flex flex-wrap gap-2 mt-3">
-    <button class="preset px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg border border-slate-700" data-p="53.6,47.7,85,2.0,2.4,2.6,3.0">53.6 / 47.7 · 85%</button>
-    <button class="preset px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg border border-slate-700" data-p="71.4,65.5,90,2.2,2.6,2.8,3.2">71.4 / 65.5 · 90%</button>
-    <button class="preset px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg border border-slate-700" data-p="55.0,17.0,64,2.0,2.4,2.6,3.0">55.0 / 17.0 · 64%</button>
-  </div>
+<body>
+<div class="page">
+<header class="masthead">
+  <p class="eyebrow">AION2 · 이해도 분배 · 2026-12-23 패치 반영</p>
+  <h1>강타 vs 전후방 피증 분배 계산기</h1>
+  <p class="lede">전방 피해증폭, 전후방 피해증폭, 강타를 넣으면 이해도 칸을 강타와 전후방 피해증폭에 몇 칸씩 나눌지 계산합니다. 숫자 칸에는 <code>2.1+56.7</code> 같은 수식을 그대로 써도 됩니다.</p>
 </header>
+<div class="mbar" id="mbar"><button type="button" id="mbBtn" aria-label="추천 분배로 이동"><span class="sw sw-crit" aria-hidden="true"></span>강타 <b id="mbC">6</b> :&nbsp;<span class="sw sw-pos" aria-hidden="true"></span>전후방 <b id="mbP">4</b><span class="mbm"><b id="mbM">2.0529</b>배</span><span class="mbgo">추천 보기 ↓</span></button></div>
+<noscript><p class="note">이 계산기는 자바스크립트가 켜져 있어야 동작합니다.</p></noscript>
 
-<main class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-<section class="lg:col-span-5 flex flex-col gap-5">
+<div class="layout">
+<aside class="rail" aria-label="입력">
+  <section class="card" aria-labelledby="hIn">
+    <div class="card-head"><h2 id="hIn">내 스탯</h2><button type="button" id="btnReset" class="btn ghost sm">기본값으로</button></div>
+    <p class="sub">이해도 칸에 넣기 전 숫자를 적어 주세요. 이미 넣은 칸이 있으면 빼면 됩니다. 예: <code>75.6-22</code></p>
+    <p id="exNote" class="note" hidden>지금 값은 예시입니다. 내 스탯창 숫자로 바꿔 주세요.</p>
+    <p id="migNote" class="note" hidden>이전 버전의 전/후피증 값을 전후방 칸으로 옮겼습니다. 스탯창을 보고 전방 값을 나눠 적어 주세요.</p>
+    <div class="stack big3">
+      <div class="field">
+        <div class="frow"><label for="baseFront"><span class="sw sw-front" aria-hidden="true"></span><span class="bl">전방 피해증폭<small id="hintFront">정면 전용 · 이해도에 없음</small></span></label>
+          <div class="ctl"><input id="baseFront" class="expr xl" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="0"><span class="u">%</span></div></div>
+        <output id="baseFrontEq" class="eq" for="baseFront" hidden></output>
+        <input id="baseFrontR" class="rng" type="range" min="0" max="150" step="0.1" value="0" aria-label="전방 피해증폭 슬라이더">
+      </div>
+      <div class="field">
+        <div class="frow"><label for="baseBoth"><span class="sw sw-pos" aria-hidden="true"></span><span class="bl">전후방 피해증폭<small id="hintBoth">이해도 1칸에 +2.6~3%</small></span></label>
+          <div class="ctl"><input id="baseBoth" class="expr xl" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="47.7"><span class="u">%</span></div></div>
+        <output id="baseBothEq" class="eq" for="baseBoth" hidden></output>
+        <input id="baseBothR" class="rng" type="range" min="0" max="150" step="0.1" value="47.7" aria-label="전후방 피해증폭 슬라이더">
+      </div>
+      <div class="field">
+        <div class="frow"><label for="baseCrit"><span class="sw sw-crit" aria-hidden="true"></span><span class="bl">강타<small id="hintCrit">이해도 1칸에 +2~2.4%</small></span></label>
+          <div class="ctl"><input id="baseCrit" class="expr xl" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="53.6"><span class="u">%</span></div></div>
+        <output id="baseCritEq" class="eq" for="baseCrit" hidden></output>
+        <input id="baseCritR" class="rng" type="range" min="0" max="150" step="0.1" value="53.6" aria-label="강타 슬라이더">
+      </div>
+    </div>
 
-  <div class="card">
-    <h2 class="font-semibold mb-4">1. 현재 스탯창 수치 (노드 분배 전)</h2>
-    <div class="space-y-4">
-      <div>
-        <div class="flex justify-between items-center text-sm mb-1"><label class="text-slate-300">스탯창 강타 (%)</label><input id="baseCrit" type="number" step="0.1" value="53.6" class="num w-20 text-sky-400"></div>
-        <input id="baseCritR" type="range" min="0" max="120" step="0.1" value="53.6">
+    <details id="adv" class="adv">
+      <summary><span class="advt">고급 설정</span><span class="chev" aria-hidden="true"></span><span id="advSum" class="advs"></span></summary>
+      <fieldset class="grp"><legend>이해도 칸</legend><div class="stack">
+      <div class="field">
+        <div class="frow"><label for="N">이해도 칸수</label>
+          <div class="ctl"><input id="N" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="10"><span class="u">칸</span></div></div>
+        <output id="NEq" class="eq" for="N" hidden></output>
       </div>
-      <div>
-        <div class="flex justify-between items-center text-sm mb-1"><label class="text-slate-300">스탯창 전/후피증 (%)</label><input id="basePos" type="number" step="0.1" value="47.7" class="num w-20 text-indigo-400"></div>
-        <input id="basePosR" type="range" min="0" max="120" step="0.1" value="47.7">
+      <div class="field">
+        <div class="frow"><label for="cMin"><span class="sw sw-crit" aria-hidden="true"></span>강타 1칸</label>
+          <div class="pairctl"><input id="cMin" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="2.0" aria-label="강타 1칸 최소"><span class="u">~</span><input id="cMax" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="2.4" aria-label="강타 1칸 최대"><span class="u">%</span></div></div>
+        <output id="cMinEq" class="eq" for="cMin" hidden></output><output id="cMaxEq" class="eq" for="cMax" hidden></output>
       </div>
-      <div class="pt-2 border-t border-slate-800">
-        <div class="flex justify-between text-sm mb-1"><label class="text-slate-300">전/후방 타격 비중</label><span id="hitDisp" class="text-emerald-400 font-bold">85%</span></div>
-        <input id="hit" type="range" min="0" max="100" step="1" value="85">
-        <div class="flex justify-between text-[11px] text-slate-500 mt-1">
-          <button class="hitq" data-v="64">64%</button><button class="hitq" data-v="80">80%</button><button class="hitq" data-v="85">85%</button><button class="hitq" data-v="90">90%</button><button class="hitq" data-v="95">95%</button>
+      <div class="field">
+        <div class="frow"><label for="pMin"><span class="sw sw-pos" aria-hidden="true"></span>전후방 1칸</label>
+          <div class="pairctl"><input id="pMin" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="2.6" aria-label="전후방 1칸 최소"><span class="u">~</span><input id="pMax" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="3.0" aria-label="전후방 1칸 최대"><span class="u">%</span></div></div>
+        <output id="pMinEq" class="eq" for="pMin" hidden></output><output id="pMaxEq" class="eq" for="pMax" hidden></output>
+      </div>
+      <div class="field">
+        <span class="lbl" id="modeLbl">1칸 수치 기준</span>
+        <div class="seg" id="modeSeg" role="group" aria-labelledby="modeLbl">
+          <button type="button" data-v="min" aria-pressed="false">최소 (하옵)</button>
+          <button type="button" data-v="avg" aria-pressed="true">평균</button>
+          <button type="button" data-v="max" aria-pressed="false">최대 (상옵)</button>
         </div>
       </div>
-    </div>
-  </div>
+      </div></fieldset>
 
-  <div class="card">
-    <h2 class="font-semibold mb-3">2. 노드 수치 · 환경</h2>
-    <label class="block text-xs text-slate-400 mb-1">노드 랜덤 수치 적용 기준</label>
-    <div class="seg grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-4">
-      <button data-m="min">최소 (하옵)</button><button data-m="avg" class="on">평균 기댓값</button><button data-m="max">최대 (상옵)</button>
-    </div>
-    <div class="grid grid-cols-2 gap-3 mb-4">
-      <div class="bg-slate-800/60 p-3 rounded-xl">
-        <div class="flex justify-between text-xs mb-1.5"><span>1칸당 강타</span><span id="cAvgB" class="text-sky-400"></span></div>
-        <div class="flex items-center gap-1"><input id="cMin" type="number" step="0.1" value="2.0" class="num w-full text-center text-sky-400 text-xs"><span class="text-slate-500">~</span><input id="cMax" type="number" step="0.1" value="2.4" class="num w-full text-center text-sky-400 text-xs"></div>
+      <fieldset class="grp"><legend>전투 환경</legend><div class="stack">
+      <div class="field">
+        <div class="frow"><label for="hit">정면 타격 비중</label>
+          <div class="ctl"><input id="hit" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="85"><span class="u">%</span></div></div>
+        <output id="hitEq" class="eq" for="hit" hidden></output>
+        <input id="hitR" class="rng" type="range" min="0" max="100" step="1" value="85" aria-label="정면 타격 비중 슬라이더">
+        <div class="chips" aria-label="자주 쓰는 비중">
+          <button type="button" class="chip" data-hit="64">64%</button><button type="button" class="chip" data-hit="80">80%</button><button type="button" class="chip" data-hit="85">85%</button><button type="button" class="chip" data-hit="90">90%</button><button type="button" class="chip" data-hit="95">95%</button>
+        </div>
       </div>
-      <div class="bg-slate-800/60 p-3 rounded-xl">
-        <div class="flex justify-between text-xs mb-1.5"><span>1칸당 전/후피</span><span id="pAvgB" class="text-indigo-400"></span></div>
-        <div class="flex items-center gap-1"><input id="pMin" type="number" step="0.1" value="2.6" class="num w-full text-center text-indigo-400 text-xs"><span class="text-slate-500">~</span><input id="pMax" type="number" step="0.1" value="3.0" class="num w-full text-center text-indigo-400 text-xs"></div>
+      <div class="field">
+        <div class="frow"><label for="res">보스 강타 저항</label>
+          <div class="ctl"><input id="res" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="40"><span class="u">%</span></div></div>
+        <output id="resEq" class="eq" for="res" hidden></output>
       </div>
-    </div>
-    <div class="grid grid-cols-3 gap-2">
-      <div class="bg-slate-800/60 p-2.5 rounded-xl"><label class="block text-[11px] text-slate-400 mb-1">총 노드 칸수</label><input id="N" type="number" min="1" max="40" value="10" class="num w-full text-left"></div>
-      <div class="bg-slate-800/60 p-2.5 rounded-xl"><label class="block text-[11px] text-slate-400 mb-1">보스 강타 저항 (%)</label><input id="res" type="number" step="1" value="40" class="num w-full text-left text-rose-400"></div>
-      <div class="bg-slate-800/60 p-2.5 rounded-xl"><label class="block text-[11px] text-slate-400 mb-1">강타 시너지 (%)</label><input id="syn" type="number" step="1" value="10" class="num w-full text-left text-emerald-400"></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2 class="font-semibold mb-2">3. 전/후피증 계산 모델</h2>
-    <div class="seg grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-3" id="modelSeg">
-      <button data-k="indep" class="on">독립 곱연산</button><button data-k="pool">피증 합산 묶음</button>
-    </div>
-    <p id="modelDesc" class="text-xs text-slate-400 mb-3"></p>
-    <div id="poolInputs" class="grid grid-cols-2 gap-2 hidden">
-      <div class="bg-slate-800/60 p-2.5 rounded-xl"><label class="block text-[11px] text-slate-400 mb-1">다른 피증 합 (%)</label><input id="otherAmp" type="number" step="0.1" value="30" class="num w-full text-left"></div>
-      <div class="bg-slate-800/60 p-2.5 rounded-xl"><label class="block text-[11px] text-slate-400 mb-1">보스 피해내성 (%)</label><input id="ampRes" type="number" step="0.1" value="20" class="num w-full text-left text-rose-400"></div>
-    </div>
-    <p class="warn text-[11px] rounded-lg p-2 mt-3">두 모델 중 어느 쪽이 실제 게임 공식인지는 확인된 출처가 없습니다. 둘 다 돌려 보고 결과가 같으면 안심해도 됩니다.</p>
-  </div>
-
-  <div class="card text-xs text-slate-400 space-y-1.5">
-    <div class="font-semibold text-slate-300">적용 공식</div>
-    <p>• 실적용 강타 C = 스탯창 강타 + 시너지(<span id="fSyn">10</span>%) − 보스 저항(<span id="fRes">40</span>%), 0~100%로 제한</p>
-    <p>• 강타 배율 = <code class="text-sky-300">1 + C</code> (강타 = 피해 2배)</p>
-    <p>• 전/후피 배율 = <span id="fPos"></span></p>
-    <p>• 총 배율 = 강타 배율 × 전/후피 배율. 모든 정수 분배를 계산해 최대값을 찾습니다.</p>
-    <p>• 평균 모드: 노드 수치가 최소~최대에서 균등하게 뜬다고 가정합니다. 강타 쪽과 전/후피 쪽이 서로 독립이고 제한 구간에 걸리지 않으면 정확한 기댓값입니다.</p>
-    <p class="pt-1 text-slate-500">근거: 강타 2배는 인벤 유저 실험글 기준. 보스 강타 저항이 확률에서 빠지는지, 전/후피증이 피증 묶음에 들어가는지는 확인되지 않았습니다.
-      <a class="underline text-sky-400" href="https://www.inven.co.kr/board/aion2/6444/909">대미지 실험</a> ·
-      <a class="underline text-sky-400" href="https://www.inven.co.kr/board/aion2/6444/902">피증 공식</a></p>
-  </div>
-</section>
-
-<section class="lg:col-span-7 flex flex-col gap-5">
-  <div class="card border-sky-500/30" style="background:linear-gradient(135deg,#0f172a,#0f172a 60%,rgba(30,27,75,.5))">
-    <div class="flex flex-col sm:flex-row justify-between gap-3 mb-4">
-      <div><span class="text-xs font-bold text-sky-400">추천 세팅</span><h2 id="recTitle" class="text-xl font-bold mt-0.5">10칸 최적 분배</h2></div>
-      <div class="bg-slate-950/80 border border-slate-800 px-3 py-2 rounded-xl sm:text-right">
-        <span class="text-xs text-slate-400 block">연속값 기준 최적점</span>
-        <span id="exactTxt" class="text-sm font-bold text-emerald-400"></span>
+      <div class="field">
+        <div class="frow"><label for="syn">강타 시너지 (파티 등)</label>
+          <div class="ctl"><input id="syn" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="10"><span class="u">%</span></div></div>
+        <output id="synEq" class="eq" for="syn" hidden></output>
       </div>
-    </div>
-    <div class="flex justify-between text-sm font-bold mb-2">
-      <span class="text-sky-400">강타 <span id="recC" class="text-lg"></span>칸 (<span id="recCG"></span>)</span>
-      <span class="text-indigo-400">전/후피 <span id="recP" class="text-lg"></span>칸 (<span id="recPG"></span>)</span>
-    </div>
-    <div id="blocks" class="grid gap-1 h-8 mb-1"></div>
-    <div id="clampNote" class="warn text-[11px] rounded-lg p-2 mt-3 hidden"></div>
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 mt-4 border-t border-slate-800">
-      <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800"><span class="text-xs text-slate-400 block">최종 강타</span><span id="fC" class="text-xl font-bold text-sky-400 block"></span><span id="fCR" class="text-[11px] text-sky-300/70 block"></span><span id="fCE" class="text-[11px] text-slate-500 block"></span></div>
-      <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800"><span class="text-xs text-slate-400 block">최종 전/후피</span><span id="fP" class="text-xl font-bold text-indigo-400 block"></span><span id="fPR" class="text-[11px] text-indigo-300/70 block"></span><span id="fPE" class="text-[11px] text-slate-500 block"></span></div>
-      <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800 col-span-2 sm:col-span-1"><span class="text-xs text-slate-400 block">딜 기댓값 배율</span><span id="fM" class="text-xl font-bold text-emerald-400 block"></span><span id="fMR" class="text-[11px] text-emerald-300/70 block"></span><span id="fMB" class="text-[11px] block"></span></div>
-    </div>
-  </div>
+      </div></fieldset>
 
-  <div class="card">
-    <div class="flex justify-between items-center mb-3"><h3 class="text-sm font-semibold">직접 칸수 조절</h3><button id="toOpt" class="text-xs text-sky-400 underline">추천으로 맞추기</button></div>
-    <div class="flex items-center gap-3 mb-4">
-      <span class="text-xs font-bold text-sky-400 w-16">강타 <span id="mC"></span>칸</span>
-      <input id="manual" type="range" min="0" max="10" step="1" value="6" class="flex-1">
-      <span class="text-xs font-bold text-indigo-400 w-20 text-right">전/후피 <span id="mP"></span>칸</span>
-    </div>
-    <div class="grid grid-cols-2 gap-3 text-xs bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-      <div><span class="text-slate-400 block mb-1">전/후피 1칸 → 강타로 옮기면</span><span id="swapToC" class="text-base font-bold text-sky-400"></span></div>
-      <div class="border-l border-slate-800 pl-3"><span class="text-slate-400 block mb-1">강타 1칸 → 전/후피로 옮기면</span><span id="swapToP" class="text-base font-bold text-indigo-400"></span></div>
-    </div>
-  </div>
+      <fieldset class="grp"><legend>다른 피해증폭과의 관계</legend><div class="stack">
+      <div class="seg" id="modelSeg" role="group" aria-label="다른 피해증폭과의 관계">
+        <button type="button" data-v="indep" aria-pressed="true">따로 곱하기</button>
+        <button type="button" data-v="pool" aria-pressed="false">한 묶음으로 더하기</button>
+      </div>
+      <p id="modelDesc" class="fine" style="margin:0"></p>
+      <div id="poolFields" class="stack" hidden>
+      <div class="field">
+        <div class="frow"><label for="otherAmp">다른 피해증폭 합</label>
+          <div class="ctl"><input id="otherAmp" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="30"><span class="u">%</span></div></div>
+        <output id="otherAmpEq" class="eq" for="otherAmp" hidden></output>
+      </div>
+      <div class="field">
+        <div class="frow"><label for="ampRes">보스 피해내성</label>
+          <div class="ctl"><input id="ampRes" class="expr" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" value="20"><span class="u">%</span></div></div>
+        <output id="ampResEq" class="eq" for="ampRes" hidden></output>
+      </div>
+      </div>
+      </div></fieldset>
+    </details>
 
-  <div class="card">
-    <h3 class="text-sm font-semibold mb-3">분배별 딜 배율 비교</h3>
-    <div class="h-48 mb-4"><canvas id="chart"></canvas></div>
-    <div class="overflow-auto max-h-64 rounded-xl border border-slate-800">
-      <table class="w-full text-xs text-left">
-        <thead class="bg-slate-950 text-slate-400 sticky top-0"><tr><th class="p-2">강타:전후피</th><th class="p-2">최종 강타</th><th class="p-2">최종 전후피</th><th class="p-2">배율</th><th class="p-2 text-right">최적 대비</th></tr></thead>
-        <tbody id="tbody" class="divide-y divide-slate-800/60 text-slate-300"></tbody>
-      </table>
+    <fieldset class="grp savegrp"><legend>세팅 저장</legend><div class="stack">
+      <div class="saverow">
+        <input id="saveName" type="text" maxlength="24" placeholder="이름 (예: 보스A 근접)" autocomplete="off" aria-label="세팅 이름">
+        <button type="button" id="btnSave" class="btn primary">현재 세팅 저장</button>
+      </div>
+      <p id="saveStatus" class="status" role="status" style="margin:0"></p>
+    </div></fieldset>
+  </section>
+</aside>
+
+<main class="stream">
+  <section class="card" id="rec" aria-labelledby="hRec">
+    <div class="card-head"><h2 id="hRec">추천 분배</h2><span class="pill" id="recPill"></span></div>
+    <div class="bigsplit" aria-live="polite">
+      <span class="side"><span class="sw sw-crit" aria-hidden="true"></span>강타 <b id="recC">6</b>칸</span>
+      <span class="colon" aria-hidden="true">:</span>
+      <span class="side"><span class="sw sw-pos" aria-hidden="true"></span>전후방 <b id="recP">4</b>칸</span>
     </div>
-  </div>
-</section>
+    <div id="blocks" class="blocks" role="img" aria-label=""></div>
+    <dl class="tiles">
+      <div class="tile"><dt>딜 기댓값 배율</dt><dd id="tM">–</dd><small id="tMR"></small></div>
+      <div class="tile"><dt>최종 강타</dt><dd id="tC">–</dd><small id="tCR"></small></div>
+      <div class="tile"><dt>최종 전후방 피증</dt><dd id="tP">–</dd><small id="tPR"></small></div>
+    </dl>
+    <ul class="pills">
+      <li class="pill">연속값 최적점 <b id="fExact">–</b></li>
+      <li class="pill">다음 후보 <b id="fNext">–</b> <span id="fNextL"></span></li>
+    </ul>
+    <div id="warns" class="warns"></div>
+  </section>
+
+  <section class="card" aria-labelledby="hMan">
+    <div class="card-head"><h2 id="hMan">직접 조절</h2><button type="button" id="toOpt" class="btn ghost sm">추천으로 맞추기</button></div>
+    <div class="manual">
+      <span>강타 <b id="mC">6</b></span>
+      <input id="manual" class="rng" type="range" min="0" max="10" step="1" value="6" aria-label="강타 칸수 직접 조절">
+      <span>전후방 <b id="mP">4</b></span>
+    </div>
+    <dl class="tiles">
+      <div class="tile"><dt>이 분배의 배율</dt><dd id="mM">–</dd><small id="mD"></small></div>
+      <div class="tile"><dt>전후방 1칸 → 강타로</dt><dd id="swapC">–</dd><small>한 칸 옮기면 딜 변화</small></div>
+      <div class="tile"><dt>강타 1칸 → 전후방으로</dt><dd id="swapP">–</dd><small>한 칸 옮기면 딜 변화</small></div>
+    </dl>
+    <p class="fine">여기서 고른 분배는 아래 히트맵의 ‘기준 분배 손실’에도 쓰입니다.</p>
+  </section>
+
+  <section class="card" aria-labelledby="hDist">
+    <div class="card-head"><h2 id="hDist">분배별 딜 배율</h2></div>
+    <ul class="legend">
+      <li><span class="key-line" style="--c:var(--dmg)"></span><span>배율 (<span id="lgMode">평균</span> 기준)</span></li>
+      <li><span class="key-rect" style="--c:var(--dmg)"></span>하옵~상옵 범위</li>
+      <li><span class="key-ring"></span>직접 조절 분배</li>
+    </ul>
+    <div class="chartbox"><canvas id="cDist" aria-label="분배별 딜 배율 그래프" role="img"></canvas></div>
+    <div class="tblwrap"><table id="tDist">
+      <thead><tr><th>강타 : 전후방</th><th class="n">최종 강타</th><th class="n">실적용</th><th class="n">최종 전후방</th><th class="n">배율</th><th class="n">하옵~상옵</th><th class="n">최적 대비</th></tr></thead>
+      <tbody></tbody></table></div>
+    <p class="fine">행을 누르면 그 분배가 ‘직접 조절’에 들어갑니다.</p>
+  </section>
+
+  <section class="card" aria-labelledby="hAnal">
+    <div class="card-head"><h2 id="hAnal">조건이 바뀌면 최적 분배는?</h2></div>
+    <p class="sub">숫자를 하나씩 바꿔 넣지 않아도 범위 전체를 자동으로 계산합니다. 나머지 조건은 입력한 값 그대로입니다.</p>
+    <div class="tabs" role="tablist" aria-label="분석 방식">
+      <button type="button" role="tab" id="tabOne" aria-selected="true" aria-controls="panelOne" data-tab="one">조건 1개 바꾸기</button>
+      <button type="button" role="tab" id="tabTwo" aria-selected="false" aria-controls="panelTwo" data-tab="two">조건 2개 동시에 (히트맵)</button>
+    </div>
+
+    <div id="panelOne" role="tabpanel" aria-labelledby="tabOne">
+      <div class="axis">
+        <div class="axis-row"><label for="v1Var">바꿀 조건</label><select id="v1Var"></select></div>
+        <div class="axis-row rangerow"><label>범위</label>
+          <div class="rangectl">
+            <span class="rg"><input id="v1From" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="시작값"><output id="v1FromEq" class="eq" hidden></output></span>~
+            <span class="rg"><input id="v1To" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="끝값"><output id="v1ToEq" class="eq" hidden></output></span>간격
+            <span class="rg"><input id="v1Step" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="간격"><output id="v1StepEq" class="eq" hidden></output></span>
+            <button type="button" id="v1Def" class="btn ghost sm">기본 범위</button>
+          </div>
+        </div>
+        <p id="v1Note" class="fine" style="margin:0"></p>
+      </div>
+      <ul id="oneSummary" class="pills" style="margin-top:0"></ul>
+
+      <h3>조건별 최적 강타 칸수</h3>
+      <ul class="legend"><li><span class="key-line" style="--c:var(--crit)"></span>최적 강타 칸수 (나머지는 전후방)</li><li><span class="key-dot" style="--c:var(--crit)"></span>현재 입력값</li></ul>
+      <div class="chartbox sm"><canvas id="cOne" aria-label="조건별 최적 강타 칸수 그래프" role="img"></canvas></div>
+
+      <h3>구간별 최적 분배</h3>
+      <p class="fine" style="margin-top:0">경계값은 범위 사이를 정밀하게 다시 계산한 값입니다.</p>
+      <div class="tblwrap"><table id="tSeg"><thead><tr><th id="segHead">구간</th><th>최적 분배</th><th class="n">배율 (구간 시작 → 끝)</th></tr></thead><tbody></tbody></table></div>
+
+      <div id="robWrap">
+        <h3>범위 안에서 분배별 손실</h3>
+        <p class="fine" style="margin-top:0">범위 안의 모든 조건을 계산해, 각 분배가 그때그때의 최적보다 얼마나 손해인지 봅니다. ‘가장 안전’은 최악의 경우 손실이 가장 작은 분배입니다. 범위를 실제로 겪는 폭으로 좁힐수록 이 추천이 정확해집니다. 행을 누르면 아래 그래프에 표시됩니다.</p>
+        <div class="tblwrap"><table id="tRob"><thead><tr><th>강타 : 전후방</th><th class="n">최악 손실</th><th class="n">평균 손실</th><th>최적인 구간</th></tr></thead><tbody></tbody></table></div>
+        <h3>선택한 분배 <span id="selLbl" class="sp"></span>의 손실</h3>
+        <ul class="legend"><li><span class="key-line" style="--c:var(--dmg)"></span>그 조건의 최적 대비 딜 손실</li></ul>
+        <div class="chartbox sm"><canvas id="cLoss" aria-label="선택한 분배의 손실 그래프" role="img"></canvas></div>
+      </div>
+      <p id="robSkip" class="fine" hidden>이해도 칸수를 바꾸면 분배끼리 직접 비교할 수 없어 손실 분석은 생략합니다.</p>
+    </div>
+
+    <div id="panelTwo" role="tabpanel" aria-labelledby="tabTwo" hidden>
+      <div class="axis">
+        <div class="axis-row"><label for="hxVar">가로축</label><select id="hxVar"></select></div>
+        <div class="axis-row rangerow"><label>범위</label>
+          <div class="rangectl">
+            <span class="rg"><input id="hxFrom" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="가로축 시작값"><output id="hxFromEq" class="eq" hidden></output></span>~
+            <span class="rg"><input id="hxTo" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="가로축 끝값"><output id="hxToEq" class="eq" hidden></output></span>간격
+            <span class="rg"><input id="hxStep" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="가로축 간격"><output id="hxStepEq" class="eq" hidden></output></span>
+          </div>
+        </div>
+        <div class="axis-row"><label for="hyVar">세로축</label><select id="hyVar"></select></div>
+        <div class="axis-row rangerow"><label>범위</label>
+          <div class="rangectl">
+            <span class="rg"><input id="hyFrom" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="세로축 시작값"><output id="hyFromEq" class="eq" hidden></output></span>~
+            <span class="rg"><input id="hyTo" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="세로축 끝값"><output id="hyToEq" class="eq" hidden></output></span>간격
+            <span class="rg"><input id="hyStep" class="expr sm" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="세로축 간격"><output id="hyStepEq" class="eq" hidden></output></span>
+            <button type="button" id="hDef" class="btn ghost sm">기본 범위</button>
+          </div>
+        </div>
+        <div class="seg" id="hModeSeg" role="group" aria-label="히트맵 표시">
+          <button type="button" id="hModeOpt" data-v="opt" aria-pressed="true">최적 강타 칸수</button>
+          <button type="button" id="hModeLoss" data-v="loss" aria-pressed="false">기준 분배 손실</button>
+        </div>
+        <p id="hNote" class="fine" style="margin:0"></p>
+      </div>
+      <div class="hm-cap"><span id="hmYCap"></span><span>흰 테두리 = 현재 입력값 · 칸을 누르면 자세히</span></div>
+      <div class="hmwrap"><div id="hm" class="hm" style="--nx:21"></div></div>
+      <p id="hmXCap" class="fine" style="text-align:center"></p>
+      <div id="hmLegend" class="hm-legend"></div>
+      <div id="hmDetail" class="detail" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="hCmp">
+    <div class="card-head"><h2 id="hCmp">저장한 세팅 비교</h2></div>
+    <p class="sub">저장한 세팅마다 최적 분배를 같은 기준으로 다시 계산합니다. 새 세팅은 입력 칸 맨 아래 ‘세팅 저장’에서 추가합니다.</p>
+    <div class="tblwrap" style="max-height:none"><table id="tCmp"><thead><tr><th>세팅</th><th>최적 분배</th><th class="n">배율</th><th class="n">실적용 강타</th><th class="n">정면 비중</th><th class="n">강타 저항</th><th>방식</th></tr></thead><tbody></tbody></table></div>
+    <p id="storeNote" class="fine"></p>
+  </section>
 </main>
-<p class="text-center text-[11px] text-slate-600 mt-6">공식은 유저 실험 기반이며 패치로 달라질 수 있습니다.</p>
 </div>
 
+<footer class="foot">
+  <h2>계산 방식과 근거</h2>
+  <ul>
+    <li>총 배율 = (1 + 실적용 강타) × (1 + (전방 피증 + 전후방 피증) × 정면 비중). 모든 분배를 하나씩 계산해 가장 큰 값을 고릅니다.</li>
+    <li>실적용 강타 = 강타 + 시너지 − 보스 강타 저항, 0~100%로 제한합니다. 강타가 터지면 피해 2배로 계산합니다(보스전 기준).</li>
+    <li>정면에서 전방 피증과 전후방 피증은 서로 더합니다. 제작자 확인 기준이며, 공개된 실험 글은 찾지 못했습니다. 그래서 두 값의 합이 같으면 추천도 같습니다.</li>
+    <li>정면이 아닌 타격은 피증이 없는 것으로 계산합니다. 후방에서도 때린다면 전후방 피증의 가치가 실제보다 낮게 나옵니다.</li>
+    <li>‘한 묶음으로 더하기’를 고르면 정면은 1 + max(0, 다른 피증 + 전방 + 전후방 − 피해내성), 나머지는 1 + max(0, 다른 피증 − 피해내성)으로 계산합니다.</li>
+    <li>평균 기준은 1칸 수치가 최소~최대 사이에서 고르게 뜬다고 가정합니다. 이 분포는 확인되지 않았습니다.</li>
+    <li>보스마다 강타 저항이 다를 수 있습니다. 기본값 40%는 제작자 설정값이고, 2026년 3월 에펨코리아 글은 보통 25~32%로 적었습니다.</li>
+    <li>출처: <a href="https://www.inven.co.kr/webzine/news/?news=324891">인벤 · 12월 23일 패치</a>, <a href="https://www.inven.co.kr/board/aion2/6444/909">인벤 · 대미지 실험</a>, <a href="https://www.inven.co.kr/board/aion2/6448/22705">인벤 · 전방 피증 실험</a>, <a href="https://www.fmkorea.com/9569335827">에펨코리아 · 이해도 옵션 정리</a></li>
+  </ul>
+</footer>
+</div>
+
+<div id="opbar" class="opbar" role="toolbar" aria-label="수식 입력 도우미" hidden>
+  <button type="button" data-ins="+" aria-label="더하기">+</button>
+  <button type="button" data-ins="-" aria-label="빼기">−</button>
+  <button type="button" data-ins="×" aria-label="곱하기">×</button>
+  <button type="button" data-ins="÷" aria-label="나누기">÷</button>
+  <button type="button" data-ins="(" aria-label="여는 괄호">(</button>
+  <button type="button" data-ins=")" aria-label="닫는 괄호">)</button>
+  <button type="button" class="done" data-act="done">완료</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
-let mode = 'avg', model = 'indep', chart = null, best = 0;
+const cssv = (n, f) => { try { const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || f; } catch (e) { return f; } };
+const TOK = {
+  surface: cssv('--surface', '#141922'), raised: cssv('--raised', '#1b212c'), line: cssv('--line', '#262d39'),
+  ink: cssv('--ink', '#eef1f5'), ink2: cssv('--ink-2', '#b7bfcb'), muted: cssv('--muted', '#8b94a3'),
+  crit: cssv('--crit', '#3987e5'), pos: cssv('--pos', '#d95926'), dmg: cssv('--dmg', '#199e70'),
+  mid: cssv('--div-mid', '#383835'), seqLo: cssv('--seq-lo', '#18231f'), seqHi: cssv('--seq-hi', '#4fd1a5'),
+  font: cssv('--font-body', 'system-ui, sans-serif')
+};
+const MODE_LABEL = { min: '하옵', avg: '평균', max: '상옵' };
 
-const f = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
-
-function params(){
-  const cMin=f('cMin'), cMax=f('cMax'), pMin=f('pMin'), pMax=f('pMax');
-  const cAvg=(cMin+cMax)/2, pAvg=(pMin+pMax)/2;
-  const dc = mode==='min'?cMin:mode==='max'?cMax:cAvg;
-  const dp = mode==='min'?pMin:mode==='max'?pMax:pAvg;
-  return { bc:f('baseCrit'), bp:f('basePos'), hit:f('hit')/100, res:f('res'), syn:f('syn'),
-    N:Math.max(1,Math.min(40,Math.round(f('N'))||10)), cMin,cMax,pMin,pMax,cAvg,pAvg,dc,dp,
-    other:f('otherAmp'), ampRes:f('ampRes') };
+/* ---------- small helpers ---------- */
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const r1 = v => Math.round(v * 10) / 10;
+function trimNum(v, d = 4) { if (!Number.isFinite(v)) return '—'; const s = String(+v.toFixed(d)); return s === '-0' ? '0' : s.replace('-', '−'); }
+function sgnPct(v, d = 2) {
+  if (!Number.isFinite(v)) return '—';
+  const a = Math.abs(v);
+  if (a < 0.0005) return '0%';
+  return (v > 0 ? '+' : '−') + a.toFixed(a < 0.01 ? 3 : d) + '%';
 }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const splitTxt = (k, n) => `${k} : ${n - k}`;
 
-// 실적용 강타(0~1)
-function effCrit(crit,P){ return Math.max(0,Math.min(1,(crit+P.syn-P.res)/100)); }
-function posMult(pos,P){
-  if(model==='indep') return 1 + (pos/100)*P.hit;
-  // 피증 합산 묶음: 전/후방 타격일 때만 전후피가 다른 피증과 합산, 보스 피해내성 차감(0 미만 불가)
-  const withPos = 1 + Math.max(0,(P.other+pos-P.ampRes))/100;
-  const without = 1 + Math.max(0,(P.other-P.ampRes))/100;
-  return P.hit*withPos + (1-P.hit)*without;
+/* ---------- formula parser (no eval) ---------- */
+const PLAIN = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+function normExpr(raw) {
+  return String(raw == null ? '' : raw)
+    .replace(/[\s,%]/g, '').replace(/[×✕✖xX*]/g, '*').replace(/÷/g, '/')
+    .replace(/[−–—]/g, '-').replace(/＋/g, '+').replace(/（/g, '(').replace(/）/g, ')');
 }
-function total(crit,pos,P){ return (1+effCrit(crit,P))*posMult(pos,P); }
-
-function calc(syncManual){
-  const P = params();
-  $('cAvgB').textContent = `평균 ${P.cAvg.toFixed(2)}%`;
-  $('pAvgB').textContent = `평균 ${P.pAvg.toFixed(2)}%`;
-  $('hitDisp').textContent = `${Math.round(P.hit*100)}%`;
-  $('fSyn').textContent = P.syn; $('fRes').textContent = P.res;
-  $('fPos').innerHTML = model==='indep'
-    ? '<code class="text-indigo-300">1 + 전후피 × 타격비중</code>'
-    : '<code class="text-indigo-300">비중×(1+max(0, 다른피증+전후피−내성)) + (1−비중)×(1+max(0, 다른피증−내성))</code>';
-  $('modelDesc').textContent = model==='indep'
-    ? '전/후피증이 다른 피해증폭과 별개로 곱해진다고 가정합니다. (기존 계산기 방식)'
-    : '전/후피증이 다른 피해증폭과 더해지고 보스 피해내성이 빠진다고 가정합니다. 다른 피증이 클수록 전/후피 1칸 가치가 줄어듭니다.';
-  $('poolInputs').classList.toggle('hidden', model!=='pool');
-  $('recTitle').textContent = `${P.N}칸 최적 분배`;
-  $('manual').max = P.N;
-
-  const rows=[];
-  let maxM=-1; best=0;
-  for(let x=0;x<=P.N;x++){
-    const c=P.bc+x*P.dc, p=P.bp+(P.N-x)*P.dp, m=total(c,p,P);
-    rows.push({x,y:P.N-x,c,p,m});
-    if(m>maxM+1e-12){maxM=m;best=x;}
+function evalExpr(raw) {
+  const s = normExpr(raw);
+  if (!s) return NaN;
+  let i = 0;
+  const peek = () => s[i];
+  function expr() { let v = term(); while (peek() === '+' || peek() === '-') { const op = s[i++]; const r = term(); v = op === '+' ? v + r : v - r; } return v; }
+  function term() { let v = unary(); while (peek() === '*' || peek() === '/') { const op = s[i++]; const r = unary(); v = op === '*' ? v * r : v / r; } return v; }
+  function unary() { if (peek() === '+') { i++; return unary(); } if (peek() === '-') { i++; return -unary(); } return atom(); }
+  function atom() {
+    if (peek() === '(') { i++; const v = expr(); if (peek() !== ')') throw new Error('paren'); i++; return v; }
+    const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+    if (!m) throw new Error('num');
+    i += m[0].length; return parseFloat(m[0]);
   }
-
-  // 연속값 최적점: 제한 구간까지 반영하도록 0.01칸 간격으로 직접 탐색
-  let bx=0,bm=-1;
-  for(let i=0;i<=P.N*100;i++){
-    const x=i/100, m=total(P.bc+x*P.dc,P.bp+(P.N-x)*P.dp,P);
-    if(m>bm+1e-12){bm=m;bx=x;}
-  }
-  $('exactTxt').textContent = `${bx.toFixed(2)}칸 : ${(P.N-bx).toFixed(2)}칸`;
-
-  // 제한 구간 안내
-  const e0=(P.bc+P.syn-P.res), e1=(P.bc+P.N*P.dc+P.syn-P.res);
-  const note=$('clampNote'); const msgs=[];
-  if(e0<0) msgs.push(`현재 실적용 강타가 ${e0.toFixed(1)}%로 0 미만입니다. 강타 ${Math.ceil(-e0/(P.dc||1))}칸 전까지는 강타 노드가 딜을 올리지 않습니다.`);
-  if(e1>100) msgs.push(`강타에 전부 투자하면 실적용 강타가 100%를 넘습니다. 초과분은 버려집니다.`);
-  note.classList.toggle('hidden',!msgs.length); note.textContent=msgs.join(' ');
-
-  const g=(n,a,b,d)=> a===b?`+${(n*d).toFixed(1)}%`:`+${(n*a).toFixed(1)}~${(n*b).toFixed(1)}%`;
-  $('recC').textContent=best; $('recP').textContent=P.N-best;
-  $('recCG').textContent=g(best,P.cMin,P.cMax,P.dc);
-  $('recPG').textContent=g(P.N-best,P.pMin,P.pMax,P.dp);
-
-  const bl=$('blocks'); bl.innerHTML='';
-  if(P.N<=20){
-    bl.style.display='grid'; bl.style.gridTemplateColumns=`repeat(${P.N},minmax(0,1fr))`;
-    for(let i=0;i<P.N;i++){const d=document.createElement('div');d.className='rounded '+(i<best?'bg-sky-400':'bg-indigo-500');bl.appendChild(d);}
-  } else {
-    bl.style.display='flex'; bl.style.gap='0';
-    const a=document.createElement('div'),b=document.createElement('div');
-    a.className='bg-sky-400 rounded-l';b.className='bg-indigo-500 rounded-r';
-    a.style.width=`${best/P.N*100}%`;b.style.width=`${(P.N-best)/P.N*100}%`;
-    bl.append(a,b);
-  }
-
-  if(syncManual || +$('manual').value>P.N) $('manual').value=best;
-  manual(rows,maxM,P);
-  table(rows,maxM,P);
+  try { const v = expr(); if (i !== s.length) return NaN; return Number.isFinite(v) ? v : NaN; } catch (e) { return NaN; }
 }
 
-function manual(rows,maxM,P){
-  P=P||params();
-  const x=Math.min(P.N,+$('manual').value), y=P.N-x;
-  $('mC').textContent=x; $('mP').textContent=y;
-  const c=P.bc+x*P.dc, p=P.bp+y*P.dp, m=total(c,p,P);
-  const cLo=P.bc+x*P.cMin, cHi=P.bc+x*P.cMax, pLo=P.bp+y*P.pMin, pHi=P.bp+y*P.pMax;
-  $('fC').textContent=`${c.toFixed(1)}%`; $('fCR').textContent=`범위 ${cLo.toFixed(1)}~${cHi.toFixed(1)}%`;
-  $('fCE').textContent=`실적용 ${(effCrit(c,P)*100).toFixed(1)}%`;
-  $('fP').textContent=`${p.toFixed(1)}%`; $('fPR').textContent=`범위 ${pLo.toFixed(1)}~${pHi.toFixed(1)}%`;
-  $('fPE').textContent=`배율 ×${posMult(p,P).toFixed(4)}`;
-  $('fM').textContent=`${m.toFixed(4)}배`;
-  $('fMR').textContent=`범위 ${total(cLo,pLo,P).toFixed(3)}~${total(cHi,pHi,P).toFixed(3)}배`;
-  const fmt=v=> v===null?'불가':`${v>=0?'+':''}${v.toFixed(2)}%`;
-  const toC = y>0 ? (total(c+P.dc,p-P.dp,P)/m-1)*100 : null;
-  const toP = x>0 ? (total(c-P.dc,p+P.dp,P)/m-1)*100 : null;
-  $('swapToC').textContent=fmt(toC); $('swapToP').textContent=fmt(toP);
-  const b=$('fMB');
-  if(x===best){b.textContent='★ 최고 효율';b.className='text-[11px] block text-emerald-400 font-semibold';}
-  else {b.textContent=`추천 ${best}:${P.N-best} 대비 ${((m/total(P.bc+best*P.dc,P.bp+(P.N-best)*P.dp,P)-1)*100).toFixed(2)}%`;b.className='text-[11px] block text-amber-400';}
+/* ---------- colour (OKLab mixing for the heatmap scales) ---------- */
+function hex2rgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => { const v = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; return Math.round(clamp(v, 0, 1) * 255); };
+function rgb2lab(rgb) {
+  const [r, g, b] = rgb.map(toLin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function lab2hex([L, a, b]) {
+  const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3), m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3), s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3);
+  const c = [toSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), toSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), toSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)];
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+const LAB = {};
+const lab = h => LAB[h] || (LAB[h] = rgb2lab(hex2rgb(h)));
+function mix(h1, h2, t) { const A = lab(h1), B = lab(h2); return lab2hex(A.map((v, i) => v + (B[i] - v) * t)); }
+function lum(h) { const [r, g, b] = hex2rgb(h).map(toLin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+function inkOn(h) { const L = lum(h); const onWhite = 1.05 / (L + 0.05), onBlack = (L + 0.05) / (lum('#0b0b0b') + 0.05); return onWhite >= onBlack ? '#ffffff' : '#0b0b0b'; }
+function alpha(h, a) { const [r, g, b] = hex2rgb(h); return `rgba(${r},${g},${b},${a})`; }
+const divColor = share => share >= 0.5 ? mix(TOK.mid, TOK.crit, (share - 0.5) / 0.5) : mix(TOK.mid, TOK.pos, (0.5 - share) / 0.5);
+const seqColor = t => mix(TOK.seqLo, TOK.seqHi, clamp(t, 0, 1));
+
+/* ---------- inputs ---------- */
+const FIELDS = {
+  baseCrit: { def: '53.6', min: 0, max: 999, rng: 'baseCritR' },
+  baseFront: { def: '0', min: 0, max: 999, rng: 'baseFrontR' },
+  baseBoth: { def: '47.7', min: 0, max: 999, rng: 'baseBothR' },
+  N: { def: '10', min: 1, max: 40, int: true },
+  cMin: { def: '2.0', min: 0, max: 100 }, cMax: { def: '2.4', min: 0, max: 100 },
+  pMin: { def: '2.6', min: 0, max: 100 }, pMax: { def: '3.0', min: 0, max: 100 },
+  hit: { def: '85', min: 0, max: 100, rng: 'hitR' },
+  res: { def: '40', min: -300, max: 300 }, syn: { def: '10', min: -300, max: 300 },
+  otherAmp: { def: '30', min: -300, max: 999 }, ampRes: { def: '20', min: -300, max: 999 }
+};
+const FIELD_IDS = Object.keys(FIELDS);
+const RANGE_IDS = ['v1From', 'v1To', 'v1Step', 'hxFrom', 'hxTo', 'hxStep', 'hyFrom', 'hyTo', 'hyStep'];
+let lastGood = {};
+function clampField(id, v) { const d = FIELDS[id]; let x = d.int ? Math.round(v) : v; return clamp(x, d.min, d.max); }
+function fieldVal(id) {
+  const v = evalExpr($(id).value);
+  if (Number.isFinite(v)) { const x = clampField(id, v); lastGood[id] = x; return x; }
+  return (id in lastGood) ? lastGood[id] : evalExpr(FIELDS[id].def);
+}
+function refreshEq(el) {
+  const out = $(el.id + 'Eq');
+  const s = normExpr(el.value), v = evalExpr(el.value), ok = Number.isFinite(v);
+  el.classList.toggle('pending', !ok && s !== '');
+  if (ok) el.classList.remove('bad');
+  let msg = '';
+  if (ok) {
+    let shown = v, note = '';
+    if (FIELDS[el.id]) {
+      const c = clampField(el.id, v);
+      if (c !== v) { shown = c; note = v > FIELDS[el.id].max ? ' (최대값)' : v < FIELDS[el.id].min ? ' (최소값)' : ' (정수로)'; }
+    }
+    if (!PLAIN.test(s) || note) msg = '= ' + trimNum(shown) + note;
+  } else if (s !== '') msg = '수식을 마무리해 주세요';
+  if (out) { out.textContent = msg; out.hidden = !msg; }
+  return v;
+}
+function finalizeExpr(el) {
+  const s = normExpr(el.value), ok = Number.isFinite(evalExpr(el.value));
+  if (s === '' && FIELDS[el.id]) { el.value = trimNum(fieldVal(el.id)).replace('−', '-'); refreshEq(el); schedule(); return; }
+  if (!ok && s !== '') { el.classList.add('bad'); const out = $(el.id + 'Eq'); if (out) { out.textContent = '수식 오류 · 직전 값으로 계산 중'; out.hidden = false; } }
 }
 
-function table(rows,maxM,P){
-  const tb=$('tbody'); tb.innerHTML='';
-  rows.forEach(r=>{
-    const isB=r.x===best, tr=document.createElement('tr');
-    tr.className=isB?'bg-sky-500/15 text-white font-semibold':'hover:bg-slate-800/50 cursor-pointer';
-    tr.onclick=()=>{$('manual').value=r.x;manual(null,null,null);};
-    tr.innerHTML=`<td class="p-2"><span class="text-sky-400">${r.x}</span> : <span class="text-indigo-400">${r.y}</span>${isB?' <span class="ml-1 text-[10px] bg-sky-500 text-slate-950 px-1.5 rounded font-bold">BEST</span>':''}</td>
-      <td class="p-2">${r.c.toFixed(1)}%</td><td class="p-2">${r.p.toFixed(1)}%</td>
-      <td class="p-2 text-emerald-400">${r.m.toFixed(4)}</td>
-      <td class="p-2 text-right ${isB?'text-emerald-400':'text-slate-400'}">${isB?'최적':((r.m/maxM-1)*100).toFixed(2)+'%'}</td>`;
-    tb.appendChild(tr);
+/* ---------- state ---------- */
+const S = { mode: 'avg', model: 'indep', manual: null, auto: true, migrated: false, tab: 'one', v1: 'hit', sel1: null, hx: 'hit', hy: 'res', hmode: 'opt', hsel: null };
+
+function paramsFrom(get, mode, model) {
+  const a = get('cMin'), b = get('cMax'), c = get('pMin'), d = get('pMax');
+  const cMin = Math.min(a, b), cMax = Math.max(a, b), pMin = Math.min(c, d), pMax = Math.max(c, d);
+  const cAvg = (cMin + cMax) / 2, pAvg = (pMin + pMax) / 2;
+  const pick = (lo, av, hi) => mode === 'min' ? lo : mode === 'max' ? hi : av;
+  return {
+    bc: get('baseCrit'), bf: get('baseFront'), bp: get('baseBoth'), hit: get('hit') / 100, N: get('N'), res: get('res'), syn: get('syn'),
+    other: get('otherAmp'), ampRes: get('ampRes'), cMin, cMax, pMin, pMax, cAvg, pAvg,
+    dc: pick(cMin, cAvg, cMax), dp: pick(pMin, pAvg, pMax), model, mode, swapped: a > b || c > d
+  };
+}
+const getParams = () => paramsFrom(fieldVal, S.mode, S.model);
+
+/* ---------- damage model ---------- */
+function effCrit(P, crit) { return clamp((crit + P.syn - P.res) / 100, 0, 1); }
+// pos = 전후방 피증. 정면 타격에서는 전방 피증(P.bf)과 더해지고, 정면이 아닌 타격에는 둘 다 붙지 않는다.
+function posMult(P, pos) {
+  const amp = P.bf + pos;
+  if (P.model !== 'pool') return 1 + (amp / 100) * P.hit;
+  const withPos = 1 + Math.max(0, P.other + amp - P.ampRes) / 100;
+  const without = 1 + Math.max(0, P.other - P.ampRes) / 100;
+  return P.hit * withPos + (1 - P.hit) * without;
+}
+function mult(P, crit, pos) { return (1 + effCrit(P, crit)) * posMult(P, pos); }
+function split(P, k, dc = P.dc, dp = P.dp) { const crit = P.bc + k * dc, pos = P.bp + (P.N - k) * dp; return { k, crit, pos, m: mult(P, crit, pos) }; }
+function optimize(P) {
+  const rows = []; let best = 0, bm = -Infinity;
+  for (let k = 0; k <= P.N; k++) { const r = split(P, k); rows.push(r); if (r.m > bm + 1e-12) { bm = r.m; best = k; } }
+  return { rows, best, bm };
+}
+function exactOpt(P) {
+  let bx = 0, bm = -Infinity; const n = Math.round(P.N * 100);
+  for (let i = 0; i <= n; i++) { const x = i / 100, m = mult(P, P.bc + x * P.dc, P.bp + (P.N - x) * P.dp); if (m > bm + 1e-12) { bm = m; bx = x; } }
+  return bx;
+}
+
+/* ---------- scenario variables ---------- */
+function around(v, span, step) { const a = Math.max(0, Math.floor((v - span) / step) * step); return [r1(a), r1(a + 2 * span), step]; }
+const VARS = {
+  hit: { label: '정면 타격 비중', unit: '%', range: () => [50, 100, 2.5] },
+  baseCrit: { label: '강타', unit: '%', range: P => around(P.bc, 30, 3) },
+  baseBoth: { label: '전후방 피해증폭', unit: '%', range: P => around(P.bp, 30, 3) },
+  baseFront: { label: '전방 피해증폭', unit: '%', range: P => around(P.bf, 30, 3) },
+  res: { label: '보스 강타 저항', unit: '%', range: () => [0, 80, 4] },
+  syn: { label: '강타 시너지', unit: '%', range: () => [0, 30, 2] },
+  dc: { label: '강타 1칸 수치', unit: '%', bdec: 3, range: P => [r1(Math.max(0, P.cMin - 1)), r1(P.cMax + 1), 0.1] },
+  dp: { label: '전후방 1칸 수치', unit: '%', bdec: 3, range: P => [r1(Math.max(0, P.pMin - 1)), r1(P.pMax + 1), 0.1] },
+  N: { label: '이해도 칸수', unit: '칸', int: true, range: () => [1, 30, 1] },
+  other: { label: '다른 피해증폭 합', unit: '%', pool: true, range: () => [0, 100, 5] },
+  ampRes: { label: '보스 피해내성', unit: '%', pool: true, range: () => [0, 60, 3] }
+};
+function withVar(P, key, v) {
+  const Q = Object.assign({}, P);
+  switch (key) {
+    case 'hit': Q.hit = clamp(v, 0, 100) / 100; break;
+    case 'baseCrit': Q.bc = v; break;
+    case 'baseBoth': Q.bp = v; break;
+    case 'baseFront': Q.bf = v; break;
+    case 'res': Q.res = v; break;
+    case 'syn': Q.syn = v; break;
+    case 'dc': Q.dc = v; Q.cMin = Q.cMax = Q.cAvg = v; break;
+    case 'dp': Q.dp = v; Q.pMin = Q.pMax = Q.pAvg = v; break;
+    case 'N': Q.N = clamp(Math.round(v), 1, 40); break;
+    case 'other': Q.other = v; break;
+    case 'ampRes': Q.ampRes = v; break;
+  }
+  return Q;
+}
+function currentVal(P, key) {
+  return { hit: P.hit * 100, baseCrit: P.bc, baseBoth: P.bp, baseFront: P.bf, res: P.res, syn: P.syn, dc: P.dc, dp: P.dp, N: P.N, other: P.other, ampRes: P.ampRes }[key];
+}
+const bestAt = (P, key, x) => optimize(withVar(P, key, x)).best;
+function readRange(prefix, key, P, cap) {
+  const V = VARS[key], def = V.range(P);
+  let a = evalExpr($(prefix + 'From').value), b = evalExpr($(prefix + 'To').value), st = evalExpr($(prefix + 'Step').value);
+  if (!Number.isFinite(a)) a = def[0];
+  if (!Number.isFinite(b)) b = def[1];
+  if (!Number.isFinite(st) || st <= 0) st = def[2];
+  if (a > b) { const t = a; a = b; b = t; }
+  if (key === 'hit') { a = clamp(a, 0, 100); b = clamp(b, 0, 100); }
+  if (V.int) { a = clamp(Math.round(a), 1, 40); b = clamp(Math.round(b), 1, 40); st = Math.max(1, Math.round(st)); }
+  if (b <= a) b = a + st;
+  let n = Math.floor((b - a) / st + 1e-9) + 1, capped = false;
+  if (n > cap) { st = (b - a) / (cap - 1); if (V.int) st = Math.ceil(st); n = Math.floor((b - a) / st + 1e-9) + 1; capped = true; }
+  const xs = []; for (let i = 0; i < n; i++) xs.push(+(a + i * st).toFixed(6));
+  return { xs, a: xs[0], b: xs[xs.length - 1], st, capped };
+}
+function segments(P, key, pts) {
+  const segs = [], isInt = !!VARS[key].int;
+  let cur = { k: pts[0].best, from: pts[0].x, to: pts[0].x };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const A = pts[i], B = pts[i + 1];
+    if (A.best === B.best) { cur.to = B.x; continue; }
+    if (isInt) { segs.push(cur); cur = { k: B.best, from: B.x, to: B.x }; continue; }
+    let lo = A.x, ka = A.best, guard = 0;
+    while (ka !== B.best && guard++ < 24) {
+      let l = lo, h = B.x;
+      for (let it = 0; it < 46; it++) { const m = (l + h) / 2; if (bestAt(P, key, m) === ka) l = m; else h = m; }
+      cur.to = h; segs.push(cur);
+      const kb = bestAt(P, key, h);
+      cur = { k: kb, from: h, to: h }; lo = h; ka = kb;
+    }
+    cur.to = B.x;
+  }
+  segs.push(cur);
+  return segs;
+}
+
+/* ---------- storage ---------- */
+const LS_STATE = 'aion2-split-calc:v5:state', LS_SAVED = 'aion2-split-calc:v5:saved';
+const OLD_STATE = 'aion2-split-calc:v4:state', OLD_SAVED = 'aion2-split-calc:v4:saved';
+let storageOK = true;
+function sget(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { storageOK = false; return null; } }
+function sset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { storageOK = false; return false; } }
+function defaultVals() { const o = {}; FIELD_IDS.forEach(id => o[id] = FIELDS[id].def); return o; }
+function example(id, name, bc, bp, hit, a, b, c, d) { return { id, name, t: 0, snap: { vals: Object.assign(defaultVals(), { baseCrit: bc, baseFront: '0', baseBoth: bp, hit, cMin: a, cMax: b, pMin: c, pMax: d }), mode: 'avg', model: 'indep' } }; }
+const EXAMPLES = () => [example('ex1', '예시 1 · 강타 53.6', '53.6', '47.7', '85', '2.0', '2.4', '2.6', '3.0'), example('ex2', '예시 2 · 강타 71.4', '71.4', '65.5', '90', '2.2', '2.6', '2.8', '3.2'), example('ex3', '예시 3 · 정면 64%', '55.0', '17.0', '64', '2.0', '2.4', '2.6', '3.0')];
+// 이전 버전(전/후피증 한 칸)의 저장값: 값을 버리지 않고 전후방 칸으로 옮긴다
+function migrateSnap(snap) {
+  if (!snap || !snap.vals) return null;
+  const vals = Object.assign({}, snap.vals);
+  if (vals.baseBoth === undefined) { vals.baseBoth = vals.basePos !== undefined ? vals.basePos : FIELDS.baseBoth.def; vals.baseFront = '0'; }
+  delete vals.basePos;
+  const key = k => k === 'basePos' ? 'baseBoth' : k;
+  const ui = snap.ui ? Object.assign({}, snap.ui, { v1: key(snap.ui.v1), hx: key(snap.ui.hx), hy: key(snap.ui.hy) }) : undefined;
+  return Object.assign({}, snap, { vals, manual: null, mig: true, ui });
+}
+let saved = sget(LS_SAVED);
+if (!Array.isArray(saved)) {
+  const old = sget(OLD_SAVED), ex = EXAMPLES();
+  if (Array.isArray(old)) {
+    saved = old.map(o => { const e = ex.find(x => x.id === o.id); if (e) return e; const sn = migrateSnap(o.snap); return sn ? Object.assign({}, o, { snap: sn }) : null; }).filter(Boolean);
+  } else saved = ex;
+  sset(LS_SAVED, saved);
+}
+function snapshot(withUI) {
+  const vals = {}; FIELD_IDS.forEach(id => vals[id] = $(id).value);
+  const s = { vals, mode: S.mode, model: S.model, manual: S.auto ? null : S.manual, mig: S.migrated };
+  if (withUI) s.ui = { tab: S.tab, v1: S.v1, hx: S.hx, hy: S.hy, hmode: S.hmode, adv: $('adv').open };
+  return s;
+}
+function paramsFromSnap(snap) {
+  const vals = Object.assign(defaultVals(), snap.vals || {});
+  const get = id => { const v = evalExpr(vals[id]); return Number.isFinite(v) ? clampField(id, v) : evalExpr(FIELDS[id].def); };
+  return paramsFrom(get, snap.mode in MODE_LABEL ? snap.mode : 'avg', snap.model === 'pool' ? 'pool' : 'indep');
+}
+let persistT = 0;
+function persist() { clearTimeout(persistT); persistT = setTimeout(() => sset(LS_STATE, snapshot(true)), 350); }
+
+/* ---------- charts ---------- */
+const charts = {};
+const hasChart = () => typeof window.Chart !== 'undefined';
+if (hasChart()) {
+  Chart.defaults.font.family = TOK.font;
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = TOK.muted;
+  Chart.defaults.borderColor = TOK.line;
+  Chart.register({
+    id: 'crosshair',
+    afterDatasetsDraw(chart) {
+      const act = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+      if (!act.length) return;
+      const x = Math.round(act[0].element.x) + 0.5, { top, bottom } = chart.chartArea, c = chart.ctx;
+      c.save(); c.strokeStyle = TOK.ink2; c.globalAlpha = 0.35; c.lineWidth = 1; c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.restore();
+    }
+  }, {
+    id: 'xMarker',
+    afterDatasetsDraw(chart, args, opts) {
+      if (!opts || opts.value == null || !chart.scales.x) return;
+      const px = chart.scales.x.getPixelForValue(opts.value), { top, bottom, left, right } = chart.chartArea;
+      if (px < left - 1 || px > right + 1) return;
+      const x = Math.round(px) + 0.5, c = chart.ctx;
+      c.save(); c.strokeStyle = TOK.ink; c.globalAlpha = 0.6; c.lineWidth = 1; c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke();
+      c.globalAlpha = 1; c.fillStyle = TOK.ink2; c.font = '500 11px ' + TOK.font; const rightSide = x > right - 40;
+      c.textAlign = rightSide ? 'right' : 'left'; c.fillText(opts.label || '현재', x + (rightSide ? -5 : 5), top + 11); c.restore();
+    }
   });
-  if(typeof Chart==='undefined') return;
-  if(chart) chart.destroy();
-  chart=new Chart($('chart'),{type:'line',
-    data:{labels:rows.map(r=>`${r.x}:${r.y}`),datasets:[{data:rows.map(r=>r.m),borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,.1)',fill:true,tension:0,
-      pointBackgroundColor:rows.map(r=>r.x===best?'#34d399':'#38bdf8'),pointRadius:rows.map(r=>r.x===best?6:3)}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`배율 ${c.parsed.y.toFixed(4)}`}}},
-      scales:{x:{ticks:{color:'#94a3b8'},grid:{color:'rgba(51,65,85,.3)'},title:{display:true,text:'강타 : 전/후피 칸수',color:'#64748b'}},
-              y:{ticks:{color:'#94a3b8'},grid:{color:'rgba(51,65,85,.3)'}}}}});
+}
+function tipBase() {
+  return { backgroundColor: TOK.raised, borderColor: TOK.line, borderWidth: 1, titleColor: TOK.muted, bodyColor: TOK.ink, titleFont: { weight: '500' }, bodyFont: { weight: '600' }, padding: 10, boxWidth: 12, boxHeight: 2, caretSize: 5 };
+}
+function scaleBase(extra) { return Object.assign({ grid: { color: TOK.line, drawTicks: false }, border: { color: TOK.line }, ticks: { color: TOK.muted, padding: 6 } }, extra || {}); }
+function upsert(id, cfg) {
+  const el = $(id);
+  if (!hasChart()) { if (!el.dataset.fallback) { el.dataset.fallback = '1'; el.insertAdjacentHTML('afterend', '<div class="nochart">그래프를 불러오지 못했습니다. 표에서 같은 값을 볼 수 있습니다.</div>'); el.style.display = 'none'; } return; }
+  if (charts[id]) { charts[id].data = cfg.data; charts[id].options = cfg.options; charts[id].update('none'); return; }
+  charts[id] = new Chart(el, cfg);
 }
 
-// 이벤트
-[['baseCrit','baseCritR'],['basePos','basePosR']].forEach(([n,r])=>{
-  $(n).addEventListener('input',()=>{$(r).value=$(n).value;calc();});
-  $(r).addEventListener('input',()=>{$(n).value=$(r).value;calc();});
+/* ---------- render: recommendation ---------- */
+let lastP = null, lastO = null;
+function renderRec(P, O) {
+  const k = O.best, n = P.N, r = O.rows[k];
+  $('recC').textContent = k; $('recP').textContent = n - k;
+  $('mbC').textContent = k; $('mbP').textContent = n - k; $('mbM').textContent = r.m.toFixed(4);
+  $('recPill').textContent = `${n}칸 · ${MODE_LABEL[P.mode]} 기준 · 정면 ${trimNum(P.hit * 100, 1)}%${P.model === 'pool' ? ' · 한 묶음' : ''}`;
+  const bl = $('blocks');
+  bl.setAttribute('aria-label', `강타 ${k}칸, 전후방 ${n - k}칸`);
+  if (n <= 24) {
+    bl.style.gridTemplateColumns = `repeat(${n}, minmax(0,1fr))`;
+    bl.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'c' : 'p'}"></i>`).join('');
+  } else {
+    bl.style.gridTemplateColumns = `${k}fr ${n - k}fr`;
+    bl.innerHTML = (k ? '<i class="c"></i>' : '') + (n - k ? '<i class="p"></i>' : '');
+    if (!k || k === n) bl.style.gridTemplateColumns = '1fr';
+  }
+  const lo = split(P, k, P.cMin, P.pMin), hi = split(P, k, P.cMax, P.pMax);
+  $('tM').textContent = r.m.toFixed(4) + '배';
+  $('tMR').textContent = Math.abs(hi.m - lo.m) < 1e-9 ? '1칸 수치가 고정이라 범위 없음' : `하옵~상옵 ${lo.m.toFixed(3)} ~ ${hi.m.toFixed(3)}배`;
+  $('tC').textContent = r.crit.toFixed(1) + '%';
+  $('tCR').textContent = `실적용 ${(effCrit(P, r.crit) * 100).toFixed(1)}% · 범위 ${lo.crit.toFixed(1)}~${hi.crit.toFixed(1)}%`;
+  $('tP').textContent = r.pos.toFixed(1) + '%';
+  $('tPR').textContent = `전방 ${trimNum(P.bf, 1)}%와 더해 ${(P.bf + r.pos).toFixed(1)}% · 범위 ${lo.pos.toFixed(1)}~${hi.pos.toFixed(1)}%`;
+  const ex = exactOpt(P);
+  $('fExact').textContent = `${ex.toFixed(2)} : ${(n - ex).toFixed(2)}`;
+  const second = O.rows.filter(x => x.k !== k).sort((a, b) => b.m - a.m)[0];
+  $('fNext').textContent = second ? splitTxt(second.k, n) : '없음';
+  $('fNextL').textContent = second ? sgnPct((second.m / O.bm - 1) * 100) : '';
+
+  const w = [];
+  const e0 = P.bc + P.syn - P.res, eAll = P.bc + n * P.dc + P.syn - P.res;
+  if (e0 < 0) w.push(P.dc > 0 ? `현재 실적용 강타가 ${e0.toFixed(1)}%로 0 미만입니다. 강타 ${Math.ceil(-e0 / P.dc - 1e-9)}칸을 넣기 전까지는 강타 칸이 딜을 올리지 않습니다.` : `현재 실적용 강타가 ${e0.toFixed(1)}%로 0 미만입니다.`);
+  if (eAll > 100) w.push('강타에 전부 넣으면 실적용 강타가 100%를 넘어 초과분이 버려집니다.');
+  if (P.model === 'pool' && P.other + P.bf + P.bp - P.ampRes < 0) w.push('다른 피증, 전방, 전후방을 모두 더해도 보스 피해내성보다 낮아 전후방 칸 일부가 효과가 없습니다.');
+  if (O.rows.every(x => Math.abs(x.m - O.bm) < 1e-12)) w.push('모든 분배의 결과가 같습니다. 1칸 수치와 정면 비중을 확인해 주세요.');
+  if (P.swapped) w.push('최소값이 최대값보다 커서 둘을 바꿔 계산했습니다.');
+  $('warns').innerHTML = w.map(t => `<p class="note">${esc(t)}</p>`).join('');
+}
+
+/* ---------- render: manual ---------- */
+function renderManual(P, O) {
+  const n = P.N, k = S.manual, r = O.rows[k];
+  const sl = $('manual'); sl.max = n; sl.value = k;
+  $('mC').textContent = k; $('mP').textContent = n - k;
+  $('mM').textContent = r.m.toFixed(4) + '배';
+  $('mD').textContent = k === O.best ? '추천과 같은 분배' : `추천(${splitTxt(O.best, n)}) 대비 ${sgnPct((r.m / O.bm - 1) * 100)}`;
+  $('swapC').textContent = k < n ? sgnPct((split(P, k + 1).m / r.m - 1) * 100) : '옮길 칸 없음';
+  $('swapP').textContent = k > 0 ? sgnPct((split(P, k - 1).m / r.m - 1) * 100) : '옮길 칸 없음';
+}
+
+/* ---------- render: distribution chart + table ---------- */
+function renderDist(P, O) {
+  const n = P.N, rows = O.rows;
+  const lo = rows.map(r => split(P, r.k, P.cMin, P.pMin)), hi = rows.map(r => split(P, r.k, P.cMax, P.pMax));
+  $('lgMode').textContent = MODE_LABEL[P.mode];
+  const labels = rows.map(r => `${r.k}:${n - r.k}`);
+  upsert('cDist', {
+    type: 'line',
+    data: {
+      labels, datasets: [
+        { label: '상옵', data: hi.map(r => r.m), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: false },
+        { label: '하옵', data: lo.map(r => r.m), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: '-1', backgroundColor: alpha(TOK.dmg, 0.16) },
+        { label: '배율', data: rows.map(r => r.m), borderColor: TOK.dmg, borderWidth: 2, tension: 0, pointRadius: rows.map(r => r.k === O.best ? 6 : 3), pointHoverRadius: 7, pointBackgroundColor: TOK.dmg, pointBorderColor: TOK.surface, pointBorderWidth: 2 },
+        { label: '직접 조절', data: rows.map(r => r.k === S.manual ? r.m : null), showLine: false, pointRadius: 9, pointHoverRadius: 9, pointBackgroundColor: 'rgba(0,0,0,0)', pointBorderColor: TOK.ink, pointBorderWidth: 2 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      onClick: (e, els) => { if (els && els.length) { S.auto = false; S.manual = els[0].index; schedule(); } },
+      plugins: {
+        legend: { display: false },
+        tooltip: Object.assign(tipBase(), {
+          filter: it => it.datasetIndex === 2,
+          callbacks: {
+            title: it => `강타 ${it[0].dataIndex} : 전후방 ${n - it[0].dataIndex}`,
+            label: it => ` 배율 ${it.parsed.y.toFixed(4)}배`,
+            afterLabel: it => { const i = it.dataIndex; return [`범위 ${lo[i].m.toFixed(4)} ~ ${hi[i].m.toFixed(4)}`, `최적 대비 ${sgnPct((rows[i].m / O.bm - 1) * 100)}`]; }
+          }
+        })
+      },
+      scales: {
+        x: scaleBase({ ticks: { color: TOK.muted, padding: 6, maxRotation: 0, autoSkip: true, autoSkipPadding: 8 }, title: { display: true, text: '강타 : 전후방 칸수', color: TOK.muted } }),
+        y: scaleBase({ ticks: { color: TOK.muted, padding: 6, callback: v => (+v).toFixed(2) } })
+      }
+    }
+  });
+  const tb = $('tDist').tBodies[0];
+  tb.innerHTML = rows.map((r, i) => {
+    const cls = ['click'];
+    if (r.k === O.best) cls.push('is-best');
+    if (r.k === S.manual) cls.push('is-sel');
+    const tag = (r.k === O.best ? '<span class="tag dmg">최적</span>' : '') + (r.k === S.manual && r.k !== O.best ? '<span class="tag">직접 조절</span>' : '');
+    return `<tr class="${cls.join(' ')}" data-k="${r.k}"><td><span class="sp">${splitTxt(r.k, n)}</span>${tag}</td><td class="n">${r.crit.toFixed(1)}%</td><td class="n">${(effCrit(P, r.crit) * 100).toFixed(1)}%</td><td class="n">${r.pos.toFixed(1)}%</td><td class="n">${r.m.toFixed(4)}</td><td class="n">${lo[i].m.toFixed(3)}~${hi[i].m.toFixed(3)}</td><td class="n">${r.k === O.best ? '최적' : sgnPct((r.m / O.bm - 1) * 100)}</td></tr>`;
+  }).join('');
+}
+
+/* ---------- render: one-variable sweep ---------- */
+function fmtV(key, v) { return trimNum(v, VARS[key].bdec || 2); }
+function renderOne(P, O) {
+  const key = S.v1, V = VARS[key];
+  const R = readRange('v1', key, P, 201);
+  $('v1Note').textContent = `${V.label} ${fmtV(key, R.a)}~${fmtV(key, R.b)}${V.unit}, ${R.xs.length}개 조건을 계산했습니다.` + (R.capped ? ` 점이 너무 많아 간격을 ${trimNum(R.st)}로 늘렸습니다.` : '');
+  $('segHead').textContent = `${V.label} 구간`;
+  const pts = R.xs.map(x => { const Q = withVar(P, key, x); const o = optimize(Q); return { x, N: Q.N, best: o.best, bm: o.bm, rows: o.rows }; });
+  const segs = segments(P, key, pts);
+  const cx = currentVal(P, key), inRange = cx >= R.a - 1e-9 && cx <= R.b + 1e-9;
+  const curBest = bestAt(P, key, cx);
+  const nAt = x => V.int ? clamp(Math.round(x), 1, 40) : P.N;
+
+  // chart: optimal crit nodes
+  const stepData = V.int ? pts.map(p => ({ x: p.x, y: p.best })) : segs.flatMap(s => [{ x: s.from, y: s.k }, { x: s.to, y: s.k }]);
+  const yMax = V.int ? Math.max(...pts.map(p => p.N)) : P.N;
+  upsert('cOne', {
+    type: 'line',
+    data: {
+      datasets: [
+        { label: '최적 강타 칸수', data: stepData, borderColor: TOK.crit, backgroundColor: TOK.crit, borderWidth: 2, pointRadius: V.int ? 3 : 0, pointHoverRadius: 4, tension: 0, stepped: V.int ? 'middle' : false },
+        { type: 'scatter', label: '현재 입력값', data: inRange ? [{ x: cx, y: curBest }] : [], pointRadius: 6, pointHoverRadius: 7, pointBackgroundColor: TOK.crit, pointBorderColor: TOK.surface, pointBorderWidth: 2 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: Object.assign(tipBase(), {
+          callbacks: {
+            title: it => `${V.label} ${fmtV(key, it[0].parsed.x)}${V.unit}`,
+            label: it => ` ${it.datasetIndex === 1 ? '현재: ' : ''}강타 ${it.parsed.y} : 전후방 ${nAt(it.parsed.x) - it.parsed.y}`
+          }
+        })
+      },
+      scales: {
+        x: scaleBase({ type: 'linear', min: R.a, max: R.b, title: { display: true, text: `${V.label} (${V.unit})`, color: TOK.muted } }),
+        y: scaleBase({ min: 0, max: yMax, ticks: { color: TOK.muted, padding: 6, precision: 0, stepSize: yMax <= 12 ? 1 : undefined }, title: { display: true, text: '강타 칸수', color: TOK.muted } })
+      }
+    }
+  });
+
+  // segment table
+  $('tSeg').tBodies[0].innerHTML = segs.map(s => {
+    const m1 = optimize(withVar(P, key, s.from)).bm, m2 = optimize(withVar(P, key, s.to)).bm;
+    const here = inRange && cx >= s.from - 1e-9 && cx <= s.to + 1e-9;
+    const nn = nAt(s.from);
+    const rangeTxt = s.from === s.to ? `${fmtV(key, s.from)}${V.unit}` : `${fmtV(key, s.from)} ~ ${fmtV(key, s.to)}${V.unit}`;
+    return `<tr${here ? ' class="is-sel"' : ''}><td class="n" style="text-align:left">${rangeTxt}${here ? '<span class="tag ink">현재</span>' : ''}</td><td><span class="sp"><span class="dot" style="background:var(--crit)"></span>${s.k} : <span class="dot" style="background:var(--pos)"></span>${nn - s.k}</span></td><td class="n">${m1.toFixed(3)} → ${m2.toFixed(3)}</td></tr>`;
+  }).join('');
+
+  // summary pills
+  const pills = [];
+  pills.push(inRange ? `<li class="pill">현재 ${esc(V.label)} ${fmtV(key, cx)}${V.unit}에서 최적 <b>${splitTxt(curBest, P.N)}</b></li>` : `<li class="pill">현재 값 ${fmtV(key, cx)}${V.unit}은 범위 밖입니다</li>`);
+  pills.push(`<li class="pill">최적 분배가 바뀌는 지점 <b>${segs.length - 1}곳</b></li>`);
+
+  $('robWrap').hidden = !!V.int; $('robSkip').hidden = !V.int;
+  if (V.int) { $('oneSummary').innerHTML = pills.join(''); return; }
+
+  // robustness across the range
+  const stats = [];
+  for (let k = 0; k <= P.N; k++) {
+    let worst = 0, sum = 0;
+    for (const p of pts) { const l = p.rows[k].m / p.bm - 1; if (l < worst) worst = l; sum += l; }
+    stats.push({ k, worst, avg: sum / pts.length });
+  }
+  const byWorst = [...stats].sort((a, b) => b.worst - a.worst || b.avg - a.avg);
+  const safest = byWorst[0], bestAvg = [...stats].sort((a, b) => b.avg - a.avg || b.worst - a.worst)[0];
+  if (S.sel1 == null || S.sel1 > P.N) S.sel1 = safest.k;
+  pills.push(`<li class="pill">가장 안전한 분배 <b>${splitTxt(safest.k, P.N)}</b> 최악 ${sgnPct(safest.worst * 100)}</li>`);
+  if (bestAvg.k !== safest.k) pills.push(`<li class="pill">평균 손실 최소 <b>${splitTxt(bestAvg.k, P.N)}</b> 평균 ${sgnPct(bestAvg.avg * 100)}</li>`);
+  $('oneSummary').innerHTML = pills.join('');
+
+  $('tRob').tBodies[0].innerHTML = byWorst.map(s => {
+    const where = segs.filter(g => g.k === s.k).map(g => g.from === g.to ? `${fmtV(key, g.from)}${V.unit}` : `${fmtV(key, g.from)}~${fmtV(key, g.to)}${V.unit}`).join(', ') || '없음';
+    const tags = (s.k === safest.k ? '<span class="tag dmg">가장 안전</span>' : '') + (s.k === bestAvg.k && bestAvg.k !== safest.k ? '<span class="tag">평균 최소</span>' : '') + (inRange && s.k === curBest ? '<span class="tag ink">현재 최적</span>' : '');
+    return `<tr class="click${s.k === S.sel1 ? ' is-sel' : ''}" data-k="${s.k}"><td><span class="sp">${splitTxt(s.k, P.N)}</span>${tags}</td><td class="n">${sgnPct(s.worst * 100)}</td><td class="n">${sgnPct(s.avg * 100)}</td><td class="wrap">${where}</td></tr>`;
+  }).join('');
+
+  // loss curve for the selected split
+  const sel = S.sel1;
+  $('selLbl').textContent = splitTxt(sel, P.N);
+  const fine = [], NF = 160;
+  for (let i = 0; i <= NF; i++) { const x = R.a + (R.b - R.a) * i / NF; const o = optimize(withVar(P, key, x)); fine.push({ x, y: (o.rows[sel].m / o.bm - 1) * 100 }); }
+  const minY = Math.min(...fine.map(f => f.y));
+  const dec = minY > -1 ? 2 : 1;
+  upsert('cLoss', {
+    type: 'line',
+    data: { datasets: [{ label: '손실', data: fine, borderColor: TOK.dmg, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: TOK.dmg, tension: 0, fill: { target: { value: 0 } }, backgroundColor: alpha(TOK.dmg, 0.12) }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      plugins: {
+        legend: { display: false },
+        xMarker: { value: inRange ? cx : null, label: '현재' },
+        tooltip: Object.assign(tipBase(), { callbacks: { title: it => `${V.label} ${fmtV(key, it[0].parsed.x)}${V.unit}`, label: it => ` ${splitTxt(sel, P.N)} 손실 ${sgnPct(it.parsed.y)}` } })
+      },
+      scales: {
+        x: scaleBase({ type: 'linear', min: R.a, max: R.b, title: { display: true, text: `${V.label} (${V.unit})`, color: TOK.muted } }),
+        y: scaleBase({ max: 0, suggestedMin: Math.min(-0.05, minY * 1.1), ticks: { color: TOK.muted, padding: 6, maxTicksLimit: 6, callback: v => (Math.abs(v) < 1e-9 ? '0' : '−' + Math.abs(v).toFixed(dec)) + '%' } })
+      }
+    }
+  });
+}
+
+/* ---------- render: two-variable heatmap ---------- */
+let HM = null;
+function nearestIdx(arr, v, step) { let bi = -1, bd = Infinity; arr.forEach((a, i) => { const d = Math.abs(a - v); if (d < bd) { bd = d; bi = i; } }); return bd <= step / 2 + 1e-9 ? bi : -1; }
+function renderTwo(P) {
+  const kx = S.hx, ky = S.hy, VX = VARS[kx], VY = VARS[ky];
+  const RX = readRange('hx', kx, P, 41), RY = readRange('hy', ky, P, 41);
+  const lossOK = !VX.int && !VY.int;
+  const mode = S.hmode === 'loss' && lossOK ? 'loss' : 'opt';
+  $('hModeLoss').disabled = !lossOK;
+  [...$('hModeSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mode)));
+  const ref = Math.min(S.manual, P.N);
+  const ys = [...RY.xs].reverse();
+  const cells = []; let minLoss = 0;
+  for (const y of ys) {
+    const row = [];
+    for (const x of RX.xs) {
+      const Q = withVar(withVar(P, kx, x), ky, y), o = optimize(Q);
+      const c = { x, y, N: Q.N, best: o.best, bm: o.bm, loss: lossOK ? o.rows[Math.min(ref, Q.N)].m / o.bm - 1 : 0 };
+      if (c.loss < minLoss) minLoss = c.loss;
+      row.push(c);
+    }
+    cells.push(row);
+  }
+  const ci = nearestIdx(RX.xs, currentVal(P, kx), RX.st), cj = nearestIdx(ys, currentVal(P, ky), RY.st);
+  let si = -1, sj = -1;
+  if (S.hsel) { si = nearestIdx(RX.xs, S.hsel.x, RX.st); sj = nearestIdx(ys, S.hsel.y, RY.st); }
+  if (si < 0 || sj < 0) { si = ci >= 0 ? ci : Math.floor(RX.xs.length / 2); sj = cj >= 0 ? cj : Math.floor(ys.length / 2); }
+  const nx = RX.xs.length, ny = ys.length, grid = $('hm');
+  grid.style.setProperty('--nx', nx);
+  const yEvery = ny <= 14 ? 1 : Math.ceil(ny / 11), xEvery = Math.ceil(nx / 7);
+  let html = '';
+  ys.forEach((y, j) => {
+    html += `<div class="hy">${(j % yEvery === 0 || j === ny - 1) ? fmtV(ky, y) : ''}</div>`;
+    cells[j].forEach((c, i) => {
+      let bg, txt;
+      if (mode === 'opt') { bg = divColor(c.N ? c.best / c.N : 0); txt = c.best; }
+      else { const l = Math.abs(c.loss * 100); bg = seqColor(minLoss < 0 ? c.loss / minLoss : 0); txt = l < 0.05 ? '0' : l.toFixed(l < 10 ? 1 : 0); }
+      const cls = 'hc' + (i === ci && j === cj ? ' cur' : '') + (i === si && j === sj ? ' sel' : '');
+      const al = `${VX.label} ${fmtV(kx, c.x)}${VX.unit}, ${VY.label} ${fmtV(ky, c.y)}${VY.unit}: 최적 강타 ${c.best} 전후방 ${c.N - c.best}` + (mode === 'loss' ? `, 기준 분배 손실 ${sgnPct(c.loss * 100)}` : '');
+      html += `<button type="button" class="${cls}" data-i="${i}" data-j="${j}" style="background:${bg};color:${inkOn(bg)}" aria-label="${esc(al)}">${txt}</button>`;
+    });
+  });
+  html += '<div class="hy"></div>' + RX.xs.map((x, i) => `<div class="hxl">${i % xEvery === 0 ? fmtV(kx, x) : ''}</div>`).join('');
+  grid.innerHTML = html;
+  const w = grid.clientWidth;
+  grid.classList.toggle('tiny', w > 0 ? (w - 36) / nx < 17 : nx > 18);
+  $('hmYCap').textContent = `↑ ${VY.label} (${VY.unit})`;
+  $('hmXCap').textContent = `${VX.label} (${VX.unit}) →`;
+  $('hNote').textContent = (RX.capped || RY.capped ? '칸이 너무 많아 간격을 늘렸습니다. ' : '') + (!lossOK ? '이해도 칸수가 축에 있으면 같은 분배끼리 비교할 수 없어 손실 보기는 꺼집니다.' : mode === 'loss' ? `기준 분배는 ‘직접 조절’의 ${splitTxt(ref, P.N)}입니다.` : '칸 안의 숫자는 그 조건에서의 최적 강타 칸수입니다.');
+  if (mode === 'opt') {
+    $('hmLegend').innerHTML = `<span>전후방 몰빵</span><span class="bar" style="background:linear-gradient(90deg, ${TOK.pos}, ${mix(TOK.mid, TOK.pos, 0.5)}, ${TOK.mid}, ${mix(TOK.mid, TOK.crit, 0.5)}, ${TOK.crit})"></span><span>강타 몰빵</span>`;
+  } else {
+    $('hmLegend').innerHTML = `<span>손실 0%</span><span class="bar" style="background:linear-gradient(90deg, ${TOK.seqLo}, ${seqColor(0.5)}, ${TOK.seqHi})"></span><span>${sgnPct(minLoss * 100)}</span>`;
+  }
+  HM = { cells, RX, ys, kx, ky, mode, ref, P };
+  renderDetail(si, sj);
+}
+function renderDetail(i, j) {
+  if (!HM || !HM.cells[j] || !HM.cells[j][i]) return;
+  const c = HM.cells[j][i], VX = VARS[HM.kx], VY = VARS[HM.ky];
+  const lossTxt = !VX.int && !VY.int ? `<p>기준 분배 ${splitTxt(Math.min(HM.ref, c.N), c.N)}를 그대로 쓰면 ${sgnPct(c.loss * 100)}</p>` : '';
+  $('hmDetail').innerHTML = `<p class="fine" style="margin:0">${esc(VX.label)} ${fmtV(HM.kx, c.x)}${VX.unit} · ${esc(VY.label)} ${fmtV(HM.ky, c.y)}${VY.unit}</p>
+    <p class="big">최적 강타 ${c.best} : 전후방 ${c.N - c.best} · ${c.bm.toFixed(4)}배</p>${lossTxt}
+    <div><button type="button" class="btn sm" id="hApply" data-x="${c.x}" data-y="${c.y}">이 조건을 입력값에 적용</button></div>`;
+}
+
+/* ---------- render: saved list + comparison ---------- */
+function snapSummary(P) { return `전방 ${trimNum(P.bf, 1)} · 전후방 ${trimNum(P.bp, 1)} · 강타 ${trimNum(P.bc, 1)} · ${P.N}칸`; }
+function renderSaved(P0, O0) {
+  $('storeNote').textContent = storageOK ? '이 브라우저에만 저장됩니다. 입력값도 자동으로 기억합니다.' : '이 화면에서는 브라우저 저장이 막혀 있어, 새로고침하면 저장 목록이 사라집니다.';
+  const row = (s, P, O) => {
+    const r = O.rows[O.best];
+    const acts = s ? `<div class="acts"><button type="button" class="btn sm" data-load="${esc(s.id)}">불러오기</button><button type="button" class="btn ghost sm" data-del="${esc(s.id)}">삭제</button></div>` : '<div class="acts"><span class="tag ink" style="margin:0">지금 입력</span></div>';
+    return `<tr${s ? '' : ' class="is-best"'}><td class="wrap cmpname"><span class="nm">${esc(s ? s.name : '현재 입력')}</span><span class="meta">${esc(snapSummary(P))}</span>${acts}</td><td><span class="sp">${splitTxt(O.best, P.N)}</span></td><td class="n">${O.bm.toFixed(4)}</td><td class="n">${(effCrit(P, r.crit) * 100).toFixed(1)}%</td><td class="n">${trimNum(P.hit * 100, 1)}%</td><td class="n">${trimNum(P.res, 1)}%</td><td>${P.model === 'pool' ? '한 묶음' : '따로 곱'} · ${MODE_LABEL[P.mode]}</td></tr>`;
+  };
+  $('tCmp').tBodies[0].innerHTML = row(null, P0, O0) + (saved.length ? saved.map(s => { const P = paramsFromSnap(s.snap); return row(s, P, optimize(P)); }).join('') : '<tr><td colspan="7" class="fine">저장한 세팅이 없습니다.</td></tr>');
+}
+
+/* ---------- render: input hints ---------- */
+function span2(a, b) { return a === b ? trimNum(a, 2) : `${trimNum(a, 2)}~${trimNum(b, 2)}`; }
+function renderHints(P) {
+  $('hintBoth').textContent = `이해도 1칸에 +${span2(P.pMin, P.pMax)}%`;
+  $('hintCrit').textContent = `이해도 1칸에 +${span2(P.cMin, P.cMax)}%`;
+  $('advSum').textContent = `${P.N}칸 · ${MODE_LABEL[P.mode]} 기준 · 정면 ${trimNum(P.hit * 100, 1)}% · 보스 강타 저항 ${trimNum(P.res, 1)}% · 강타 시너지 ${trimNum(P.syn, 1)}%` + (P.model === 'pool' ? ` · 다른 피증 ${trimNum(P.other, 1)}%와 한 묶음` : '');
+  const isExample = ['baseFront', 'baseBoth', 'baseCrit'].every(id => evalExpr($(id).value) === evalExpr(FIELDS[id].def));
+  $('exNote').hidden = !isExample;
+  $('migNote').hidden = isExample || !S.migrated;
+}
+
+/* ---------- main render ---------- */
+let raf = 0;
+function schedule() { if (raf) return; raf = (window.requestAnimationFrame || setTimeout)(() => { raf = 0; renderAll(); }); }
+function renderAll() {
+  const P = getParams(), O = optimize(P);
+  if (S.manual == null || S.manual > P.N || S.manual < 0) S.auto = true;
+  if (S.auto) S.manual = O.best;
+  lastP = P; lastO = O;
+  renderRec(P, O);
+  renderManual(P, O);
+  renderDist(P, O);
+  if (S.tab === 'one') renderOne(P, O); else renderTwo(P);
+  renderSaved(P, O);
+  renderHints(P);
+  persist();
+}
+
+/* ---------- controls ---------- */
+function fillVarSelect(sel, current) {
+  const keys = Object.keys(VARS).filter(k => !VARS[k].pool || S.model === 'pool');
+  sel.innerHTML = keys.map(k => `<option value="${k}"${k === current ? ' selected' : ''}>${VARS[k].label}</option>`).join('');
+  if (!keys.includes(current)) { sel.value = 'hit'; return 'hit'; }
+  return current;
+}
+function setRangeInputs(prefix, key) {
+  const d = VARS[key].range(getParams());
+  $(prefix + 'From').value = trimNum(d[0]).replace('−', '-'); $(prefix + 'To').value = trimNum(d[1]).replace('−', '-'); $(prefix + 'Step').value = trimNum(d[2]).replace('−', '-');
+  [prefix + 'From', prefix + 'To', prefix + 'Step'].forEach(id => { $(id).classList.remove('bad'); refreshEq($(id)); });
+}
+function syncControls() {
+  [...$('modeSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.mode)));
+  [...$('modelSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.model)));
+  $('poolFields').hidden = S.model !== 'pool';
+  $('modelDesc').textContent = S.model === 'pool' ? '전방·전후방 피증을 다른 피해증폭과 모두 더하고 보스 피해내성을 뺍니다. 다른 피증이 클수록 전후방 1칸의 가치가 줄어듭니다.' : '전방·전후방 피증을 다른 피해증폭과 따로 곱합니다. 전방 피증은 따로 곱해진다는 유저 실험 글이 있어 기본값으로 둡니다. 전후방 피증으로 바뀐 뒤의 실험 글은 찾지 못했습니다.';
+  FIELD_IDS.forEach(id => { const el = $(id); el.classList.remove('bad'); const v = refreshEq(el); const r = FIELDS[id].rng; if (r && Number.isFinite(v)) $(r).value = clamp(v, +$(r).min, +$(r).max); });
+  const prevV1 = S.v1, prevX = S.hx, prevY = S.hy;
+  S.v1 = fillVarSelect($('v1Var'), S.v1); S.hx = fillVarSelect($('hxVar'), S.hx); S.hy = fillVarSelect($('hyVar'), S.hy);
+  if (S.hx === S.hy) { S.hy = S.hx === 'res' ? 'hit' : 'res'; $('hyVar').value = S.hy; }
+  if (prevV1 !== S.v1 || !$('v1From').value) setRangeInputs('v1', S.v1);
+  if (prevX !== S.hx || !$('hxFrom').value) setRangeInputs('hx', S.hx);
+  if (prevY !== S.hy || !$('hyFrom').value) setRangeInputs('hy', S.hy);
+  setTab(S.tab, true);
+}
+function applySnapshot(st, withUI) {
+  lastGood = {};
+  const vals = Object.assign(defaultVals(), st.vals || {});
+  FIELD_IDS.forEach(id => { $(id).value = String(vals[id]); });
+  S.mode = st.mode in MODE_LABEL ? st.mode : 'avg';
+  S.model = st.model === 'pool' ? 'pool' : 'indep';
+  S.manual = Number.isInteger(st.manual) ? st.manual : null;
+  S.auto = S.manual == null;
+  S.migrated = !!st.mig;
+  S.sel1 = null; S.hsel = null;
+  if (withUI && st.ui) {
+    if (st.ui.tab === 'two') S.tab = 'two';
+    if (VARS[st.ui.v1]) S.v1 = st.ui.v1;
+    if (VARS[st.ui.hx]) S.hx = st.ui.hx;
+    if (VARS[st.ui.hy]) S.hy = st.ui.hy;
+    if (st.ui.hmode === 'loss') S.hmode = 'loss';
+    if (st.ui.adv) $('adv').open = true;
+  }
+  syncControls();
+}
+function setTab(tab, silent) {
+  S.tab = tab === 'two' ? 'two' : 'one';
+  $('tabOne').setAttribute('aria-selected', String(S.tab === 'one')); $('tabTwo').setAttribute('aria-selected', String(S.tab === 'two'));
+  $('panelOne').hidden = S.tab !== 'one'; $('panelTwo').hidden = S.tab !== 'two';
+  if (!silent) schedule();
+}
+
+FIELD_IDS.forEach(id => {
+  const el = $(id), d = FIELDS[id];
+  el.addEventListener('input', () => { const v = refreshEq(el); if (d.rng && Number.isFinite(v)) $(d.rng).value = clamp(v, +$(d.rng).min, +$(d.rng).max); schedule(); });
+  el.addEventListener('blur', () => finalizeExpr(el));
+  if (d.rng) $(d.rng).addEventListener('input', () => { el.value = $(d.rng).value; refreshEq(el); schedule(); });
 });
-['hit','cMin','cMax','pMin','pMax','N','res','syn','otherAmp','ampRes'].forEach(id=>$(id).addEventListener('input',()=>calc()));
-$('manual').addEventListener('input',()=>manual(null,null,null));
-$('toOpt').onclick=()=>{$('manual').value=best;manual(null,null,null);};
-document.querySelectorAll('.hitq').forEach(b=>b.onclick=()=>{$('hit').value=b.dataset.v;calc();});
-document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));calc();});
-document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{model=b.dataset.k;document.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',x===b));calc(true);});
-document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{
-  const [c,p,h,a,bb,d,e]=b.dataset.p.split(',');
-  $('baseCrit').value=$('baseCritR').value=c; $('basePos').value=$('basePosR').value=p; $('hit').value=h;
-  $('cMin').value=a;$('cMax').value=bb;$('pMin').value=d;$('pMax').value=e;$('N').value=10; calc(true);
+['baseFront', 'baseBoth', 'baseFrontR', 'baseBothR'].forEach(id => $(id).addEventListener('input', () => { S.migrated = false; }));
+$('adv').addEventListener('toggle', persist);
+RANGE_IDS.forEach(id => { $(id).addEventListener('input', () => { refreshEq($(id)); S.hsel = S.hsel; schedule(); }); $(id).addEventListener('blur', () => finalizeExpr($(id))); });
+document.querySelectorAll('[data-hit]').forEach(b => b.addEventListener('click', () => { $('hit').value = b.dataset.hit; $('hitR').value = b.dataset.hit; refreshEq($('hit')); schedule(); }));
+$('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.mode = b.dataset.v; syncControls(); schedule(); });
+$('modelSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.model = b.dataset.v; syncControls(); schedule(); });
+$('manual').addEventListener('input', () => { S.auto = false; S.manual = +$('manual').value; schedule(); });
+$('toOpt').addEventListener('click', () => { S.auto = true; schedule(); });
+$('tDist').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (tr) { S.auto = false; S.manual = +tr.dataset.k; schedule(); } });
+$('tRob').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (tr) { S.sel1 = +tr.dataset.k; schedule(); } });
+document.querySelectorAll('[role="tab"]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('v1Var').addEventListener('change', () => { S.v1 = $('v1Var').value; S.sel1 = null; setRangeInputs('v1', S.v1); schedule(); });
+$('v1Def').addEventListener('click', () => { setRangeInputs('v1', S.v1); schedule(); });
+function onAxisChange(axis) {
+  const other = axis === 'hx' ? 'hy' : 'hx', nv = $(axis + 'Var').value, prev = S[axis];
+  if (nv === S[other]) { S[other] = prev; $(other + 'Var').value = prev; setRangeInputs(other, prev); }
+  S[axis] = nv; S.hsel = null; setRangeInputs(axis, nv); schedule();
+}
+$('hxVar').addEventListener('change', () => onAxisChange('hx'));
+$('hyVar').addEventListener('change', () => onAxisChange('hy'));
+$('hDef').addEventListener('click', () => { setRangeInputs('hx', S.hx); setRangeInputs('hy', S.hy); S.hsel = null; schedule(); });
+$('hModeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; S.hmode = b.dataset.v; schedule(); });
+$('hm').addEventListener('click', e => {
+  const b = e.target.closest('.hc'); if (!b || !HM) return;
+  const i = +b.dataset.i, j = +b.dataset.j, c = HM.cells[j][i];
+  S.hsel = { x: c.x, y: c.y };
+  $('hm').querySelectorAll('.hc.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+  renderDetail(i, j);
 });
-calc(true);
+function applyVar(key, v) {
+  const set = (id, val) => { $(id).value = trimNum(val, 4).replace('−', '-'); const r = FIELDS[id].rng; if (r) $(r).value = clamp(val, +$(r).min, +$(r).max); refreshEq($(id)); };
+  ({ hit: () => set('hit', v), baseCrit: () => set('baseCrit', v), baseBoth: () => set('baseBoth', v), baseFront: () => set('baseFront', v), res: () => set('res', v), syn: () => set('syn', v), N: () => set('N', v), other: () => set('otherAmp', v), ampRes: () => set('ampRes', v), dc: () => { set('cMin', v); set('cMax', v); }, dp: () => { set('pMin', v); set('pMax', v); } })[key]();
+}
+$('hmDetail').addEventListener('click', e => {
+  const b = e.target.closest('#hApply'); if (!b || !HM) return;
+  applyVar(HM.kx, +b.dataset.x); applyVar(HM.ky, +b.dataset.y); S.auto = true; schedule();
+});
+$('mbBtn').addEventListener('click', () => { const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; $('rec').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); });
+$('btnReset').addEventListener('click', () => { applySnapshot({ vals: defaultVals(), mode: 'avg', model: 'indep' }, false); S.migrated = false; schedule(); });
+
+// saved settings
+function flash(msg) { $('saveStatus').textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(() => { $('saveStatus').textContent = ''; }, 2600); }
+$('btnSave').addEventListener('click', () => {
+  const name = $('saveName').value.trim() || `세팅 ${saved.length + 1}`;
+  saved.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, t: Date.now(), snap: snapshot(false) });
+  const ok = sset(LS_SAVED, saved);
+  $('saveName').value = '';
+  flash(ok ? `‘${name}’을 저장했습니다.` : `‘${name}’을 이 화면에만 저장했습니다.`);
+  schedule();
+});
+$('saveName').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnSave').click(); });
+document.addEventListener('click', e => {
+  const ld = e.target.closest('[data-load]');
+  if (ld) { const s = saved.find(x => x.id === ld.dataset.load); if (s) { applySnapshot(s.snap, false); flash(`‘${s.name}’을 불러왔습니다.`); schedule(); } return; }
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    if (del.dataset.armed !== '1') { del.dataset.armed = '1'; del.textContent = '한 번 더 누르면 삭제'; del.classList.add('warnarm'); setTimeout(() => { if (del.isConnected) { del.dataset.armed = ''; del.textContent = '삭제'; del.classList.remove('warnarm'); } }, 3000); return; }
+    const s = saved.find(x => x.id === del.dataset.del);
+    saved = saved.filter(x => x.id !== del.dataset.del); sset(LS_SAVED, saved);
+    if (s) flash(`‘${s.name}’을 삭제했습니다.`);
+    schedule();
+  }
+});
+
+/* ---------- formula operator bar (keeps focus in the field) ---------- */
+const opbar = $('opbar'); let opTarget = null;
+function placeOpbar() {
+  if (!opTarget) return;
+  const r = opTarget.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  opbar.hidden = false;
+  const w = opbar.offsetWidth;
+  let left = r.right + window.scrollX - w; left = clamp(left, window.scrollX + 8, window.scrollX + vw - w - 8);
+  opbar.style.left = left + 'px'; opbar.style.top = (r.bottom + window.scrollY + 6) + 'px';
+}
+function insertAtCursor(el, text) {
+  const s = el.selectionStart != null ? el.selectionStart : el.value.length, e = el.selectionEnd != null ? el.selectionEnd : s;
+  el.value = el.value.slice(0, s) + text + el.value.slice(e);
+  const p = s + text.length; try { el.setSelectionRange(p, p); } catch (er) { }
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+document.addEventListener('focusin', e => { const el = e.target; if (el && el.classList && el.classList.contains('expr')) { opTarget = el; placeOpbar(); } });
+document.addEventListener('focusout', e => {
+  if (e.target !== opTarget) return;
+  setTimeout(() => { const a = document.activeElement; if (a !== opTarget && !opbar.contains(a)) { opbar.hidden = true; opTarget = null; } }, 150);
+});
+function opAct(b) { if (!opTarget || !b) return; if (b.dataset.act === 'done') { const t = opTarget; opbar.hidden = true; opTarget = null; t.blur(); return; } insertAtCursor(opTarget, b.dataset.ins); }
+opbar.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); opAct(b); });
+opbar.addEventListener('mousedown', e => e.preventDefault());
+opbar.addEventListener('touchstart', e => { if (e.target.closest('button')) e.preventDefault(); }, { passive: false });
+opbar.addEventListener('click', e => { if (e.detail === 0) { const b = e.target.closest('button'); const t = opTarget; opAct(b); if (t && b && b.dataset.act !== 'done') t.focus(); } });
+window.addEventListener('resize', placeOpbar);
+window.addEventListener('scroll', () => { if (opTarget) placeOpbar(); }, { passive: true });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', placeOpbar);
+window.addEventListener('resize', () => { if (S.tab === 'two') schedule(); });
+
+/* ---------- start ---------- */
+let restored = sget(LS_STATE);
+if (!restored || !restored.vals) restored = migrateSnap(sget(OLD_STATE));
+if (restored && restored.vals) applySnapshot(restored, true); else syncControls();
+renderAll();
+window.__calc = { evalExpr, optimize, getParams, paramsFrom, withVar, segments, bestAt, exactOpt, readRange, renderAll, S, VARS, split, mult };
 </script>
 </body>
 </html>
